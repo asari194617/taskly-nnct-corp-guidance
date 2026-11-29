@@ -230,6 +230,7 @@ jobs:
       - name: Install the pinned Rust WASM compiler
         run: rustup show active-toolchain
       - run: npm --prefix apps/web exec -- playwright install --with-deps chromium webkit
+      - run: npm --prefix deploy/r2 ci --ignore-scripts
       - run: node scripts/e2e-run.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

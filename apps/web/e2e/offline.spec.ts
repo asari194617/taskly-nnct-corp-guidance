@@ -255,10 +255,18 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
     await expect(
       page.getByRole("button", { name: "名簿番号を変更", exact: true }),
     ).toBeEnabled();
+    const loggedOut = page.waitForResponse(
+      (response) =>
+        response.url() === `${API}/auth/logout` &&
+        response.request().method() === "POST",
+    );
     await accountAction(page, "ログアウト");
+    expect((await loggedOut).status()).toBe(204);
+    // The signed-out UI appears before the server response and persisted
+    // logout intent finish. Keep the connection until both have completed.
     await expect(
       page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
-    ).toBeVisible();
+    ).toBeEnabled();
     await expect
       .poll(() => readOfflineSnapshot(page))
       .toEqual({ active: null, maps: [] });
