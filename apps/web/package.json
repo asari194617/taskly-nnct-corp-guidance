@@ -13,7 +13,12 @@
     "test:e2e": "playwright test",
     "lint": "node ../../scripts/quality.mjs lint",
     "format": "node ../../scripts/quality.mjs format",
-    "format:check": "node ../../scripts/quality.mjs format:check"
+    "format:check": "node ../../scripts/quality.mjs format:check",
+    "predev": "node ../../scripts/build-map-wasm.mjs",
+    "prebuild": "node ../../scripts/build-map-wasm.mjs",
+    "pretest": "node ../../scripts/build-map-wasm.mjs",
+    "pretest:coverage": "node ../../scripts/build-map-wasm.mjs",
+    "pretypecheck": "node ../../scripts/build-map-wasm.mjs"
   },
   "dependencies": {
     "@openameba/spindle-tokens": "1.10.0",

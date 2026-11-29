@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Checkbox } from "@openameba/spindle-ui/Form/Checkbox";
 import { TextField } from "@openameba/spindle-ui/Form/TextField";
 import { Button } from "@openameba/spindle-ui/Button";
@@ -24,6 +25,7 @@ import { useOffline } from "./offline-context";
 import { readOfflineMap, saveOfflineMap } from "../lib/offline-store";
 import "./venue-map.css";
 import IndustryChips from "./industry-chips";
+import { javascriptGeometry, loadMapGeometry } from "../lib/map-geometry";
 
 type Booth = {
   booth: number;
@@ -65,22 +67,8 @@ type Filters = {
 };
 const normalized = (value: string) =>
   value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
-const clampZoom = (value: number) =>
-  Math.round(Math.max(50, Math.min(800, value)));
-
-function validBooth(booth: Booth) {
-  return (
-    Number.isInteger(booth.booth) &&
-    booth.booth > 0 &&
-    [booth.x, booth.y, booth.width, booth.height].every(Number.isFinite) &&
-    booth.x >= 0 &&
-    booth.y >= 0 &&
-    booth.width > 0 &&
-    booth.height > 0 &&
-    booth.x + booth.width <= 1.001 &&
-    booth.y + booth.height <= 1.001
-  );
-}
+const supportsHoverPreview = () =>
+  window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
 
 export default function VenueMap({
   documents,
@@ -101,6 +89,20 @@ export default function VenueMap({
   onlyAssigned,
   onFiltersChange,
 }: Props) {
+  const [geometry, setGeometry] = useState(javascriptGeometry);
+  useEffect(() => {
+    let disposed = false;
+    void loadMapGeometry()
+      .then((engine) => {
+        if (!disposed) setGeometry(engine);
+      })
+      .catch(() => {
+        /* The JavaScript fallback keeps the map operable. */
+      });
+    return () => {
+      disposed = true;
+    };
+  }, []);
   const offline = useOffline();
   const offlineRef = useRef(offline);
   offlineRef.current = offline;
@@ -156,8 +158,6 @@ export default function VenueMap({
   const previewTooltip = useRef<HTMLDivElement | null>(null);
   const previewPoint = useRef<{ x: number; y: number } | null>(null);
   const previewFrame = useRef<number | null>(null);
-  const supportsHoverPreview = () =>
-    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
   const positionPreview = useCallback(() => {
     const tooltip = previewTooltip.current;
     const root = mapRoot.current;
@@ -165,27 +165,31 @@ export default function VenueMap({
     if (!tooltip || !root || !point) return;
     const bounds = root.getBoundingClientRect();
     const size = tooltip.getBoundingClientRect();
-    const gap = 12;
-    const edge = 8;
-    let left = point.x - bounds.left + gap;
-    let top = point.y - bounds.top + gap;
-    if (left + size.width > bounds.width - edge)
-      left = point.x - bounds.left - size.width - gap;
-    if (top + size.height > bounds.height - edge)
-      top = point.y - bounds.top - size.height - gap;
-    tooltip.style.left = `${Math.max(edge, Math.min(left, bounds.width - size.width - edge))}px`;
-    tooltip.style.top = `${Math.max(edge, Math.min(top, bounds.height - size.height - edge))}px`;
-  }, []);
-  function movePreview(x: number, y: number) {
-    previewPoint.current = { x, y };
-    if (previewFrame.current !== null) return;
-    previewFrame.current = requestAnimationFrame(() => {
-      previewFrame.current = null;
-      positionPreview();
-    });
-  }
+    tooltip.style.left = `${geometry.tooltipAxis(point.x - bounds.left, bounds.width, size.width)}px`;
+    tooltip.style.top = `${geometry.tooltipAxis(point.y - bounds.top, bounds.height, size.height)}px`;
+  }, [geometry]);
+  const movePreview = useCallback(
+    (x: number, y: number) => {
+      previewPoint.current = { x, y };
+      if (previewFrame.current !== null) return;
+      previewFrame.current = requestAnimationFrame(() => {
+        previewFrame.current = null;
+        positionPreview();
+      });
+    },
+    [positionPreview],
+  );
 
   const zoomValue = useRef(zoom);
+  const renderedZoom = useRef(zoom);
+  renderedZoom.current = zoom;
+  const zoomFrame = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (zoomFrame.current !== null) cancelAnimationFrame(zoomFrame.current);
+    },
+    [],
+  );
   const zoomAnchor = useRef<{ left: number; top: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{
@@ -199,13 +203,34 @@ export default function VenueMap({
   const suppressClick = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [focusedBooth, setFocusedBooth] = useState<number | null>(null);
+  const applyZoomAnchor = useCallback(() => {
+    const element = viewport.current,
+      anchor = zoomAnchor.current;
+    if (!element || !anchor) return;
+    element.scrollLeft = anchor.left;
+    element.scrollTop = anchor.top;
+    zoomAnchor.current = null;
+    // A pinch can end before its queued frame. Continue one-finger panning
+    // from the displayed camera, rather than jumping back to its old offset.
+    const point =
+      pointers.current.size === 1
+        ? [...pointers.current.values()][0]
+        : undefined;
+    if (point && gesture.current) {
+      gesture.current.x = point.x;
+      gesture.current.y = point.y;
+      gesture.current.left = element.scrollLeft;
+      gesture.current.top = element.scrollTop;
+    }
+  }, []);
   const changeZoom = useCallback(
     (
       value: number,
       point?: { x: number; y: number },
       previousPoint?: { x: number; y: number },
+      deferred = false,
     ) => {
-      const next = clampZoom(value),
+      const next = geometry.clampZoom(value),
         element = viewport.current;
       if (element) {
         const bounds = element.getBoundingClientRect();
@@ -213,27 +238,43 @@ export default function VenueMap({
         const y = point ? point.y - bounds.top : element.clientHeight / 2;
         const previousX = previousPoint ? previousPoint.x - bounds.left : x;
         const previousY = previousPoint ? previousPoint.y - bounds.top : y;
-        const ratio = next / zoomValue.current;
         zoomAnchor.current = {
-          left:
-            (element.scrollLeft + previousX - element.clientWidth / 2) * ratio +
-            element.clientWidth / 2 -
+          left: geometry.zoomScroll(
+            zoomAnchor.current?.left ?? element.scrollLeft,
+            element.clientWidth,
+            previousX,
             x,
-          top:
-            (element.scrollTop + previousY - element.clientHeight / 2) * ratio +
-            element.clientHeight / 2 -
+            zoomValue.current,
+            next,
+          ),
+          top: geometry.zoomScroll(
+            zoomAnchor.current?.top ?? element.scrollTop,
+            element.clientHeight,
+            previousY,
             y,
+            zoomValue.current,
+            next,
+          ),
         };
       }
-      if (next === zoomValue.current && element && zoomAnchor.current) {
-        element.scrollLeft = zoomAnchor.current.left;
-        element.scrollTop = zoomAnchor.current.top;
-        zoomAnchor.current = null;
-      }
       zoomValue.current = next;
-      setZoom(next);
+      const commit = (synchronous = false) => {
+        zoomFrame.current = null;
+        if (renderedZoom.current === zoomValue.current) applyZoomAnchor();
+        // Finish the queued frame before paint; otherwise React may defer it
+        // until the following frame and halve the visible gesture frame rate.
+        if (synchronous) flushSync(() => setZoom(zoomValue.current));
+        else setZoom(zoomValue.current);
+      };
+      if (deferred) {
+        if (zoomFrame.current === null)
+          zoomFrame.current = requestAnimationFrame(() => commit(true));
+      } else {
+        if (zoomFrame.current !== null) cancelAnimationFrame(zoomFrame.current);
+        commit();
+      }
     },
-    [],
+    [geometry, applyZoomAnchor],
   );
   function resetView() {
     changeZoom(100);
@@ -262,14 +303,8 @@ export default function VenueMap({
   }, [floor, embedded]);
   useLayoutEffect(() => {
     zoomValue.current = zoom;
-    const element = viewport.current,
-      anchor = zoomAnchor.current;
-    if (element && anchor) {
-      element.scrollLeft = anchor.left;
-      element.scrollTop = anchor.top;
-      zoomAnchor.current = null;
-    }
-  }, [zoom]);
+    applyZoomAnchor();
+  }, [zoom, applyZoomAnchor]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reattach to the viewport when switching floor documents; changeZoom only reads stable refs.
   useEffect(() => {
     const element = viewport.current;
@@ -277,10 +312,15 @@ export default function VenueMap({
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      changeZoom(zoomValue.current * Math.exp(-event.deltaY * 0.005), {
-        x: event.clientX,
-        y: event.clientY,
-      });
+      changeZoom(
+        zoomValue.current * Math.exp(-event.deltaY * 0.005),
+        {
+          x: event.clientX,
+          y: event.clientY,
+        },
+        undefined,
+        true,
+      );
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
@@ -335,6 +375,7 @@ export default function VenueMap({
             x: (oldPoints[0].x + oldPoints[1].x) / 2,
             y: (oldPoints[0].y + oldPoints[1].y) / 2,
           },
+          true,
         );
       previous.distance = distance;
       suppressClick.current = true;
@@ -373,14 +414,14 @@ export default function VenueMap({
   const previewCompany = companies.find((item) => item.id === previewCompanyId);
   const imageWidth = current?.image_width || imageSize?.width || 0;
   const imageHeight = current?.image_height || imageSize?.height || 0;
-  const fittedWidth =
-    imageWidth && imageHeight && viewportSize.width && viewportSize.height
-      ? Math.min(
-          viewportSize.width,
-          (viewportSize.height * imageWidth) / imageHeight,
-        )
-      : viewportSize.width;
+  const fittedWidth = geometry.fitWidth(
+    viewportSize.width,
+    viewportSize.height,
+    imageWidth,
+    imageHeight,
+  );
   const boardWidth = (fittedWidth * zoom) / 100;
+  const boardHeight = imageWidth ? (boardWidth * imageHeight) / imageWidth : 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Image completion retries real stage geometry even when descriptor dimensions stay unchanged.
   useLayoutEffect(() => {
     const element = viewport.current,
@@ -444,9 +485,14 @@ export default function VenueMap({
   const booths = useMemo(
     () =>
       (current?.booths || [])
-        .filter(validBooth)
+        .filter(
+          (booth) =>
+            Number.isInteger(booth.booth) &&
+            booth.booth > 0 &&
+            geometry.validBooth(booth.x, booth.y, booth.width, booth.height),
+        )
         .sort((a, b) => a.booth - b.booth),
-    [current],
+    [current, geometry],
   );
 
   const industries = useMemo(
@@ -456,27 +502,62 @@ export default function VenueMap({
       ),
     [companies],
   );
-  const matching = companies.filter(
-    (company) =>
-      company.session === session &&
-      available.has(company.booth) &&
-      booths.some((booth) => booth.booth === company.booth) &&
-      (!filters.q ||
-        normalized(`${company.name} ${company.booth}`).includes(
-          normalized(filters.q),
-        )) &&
-      (!filters.industries.length ||
-        filters.industries.some((value) =>
-          company.industries.includes(value),
-        )) &&
-      (!filters.saved || savedCompanyIds?.has(company.id)) &&
-      (!filters.assigned || assignedCompanyIds?.has(company.id)),
+  const boothNumbers = useMemo(
+    () => new Set(booths.map((booth) => booth.booth)),
+    [booths],
   );
-  const matchedIds = new Set(matching.map((company) => company.id));
-  const keyboardBooths = booths.filter((booth) => {
-    const company = available.get(booth.booth);
-    return company && matchedIds.has(company.id);
-  });
+  const searchIndex = useMemo(
+    () =>
+      new Map(
+        companies.map((company) => [
+          company.id,
+          normalized(`${company.name} ${company.booth}`),
+        ]),
+      ),
+    [companies],
+  );
+  const query = normalized(filters.q);
+  const matching = useMemo(
+    () =>
+      companies.filter(
+        (company) =>
+          company.session === session &&
+          available.has(company.booth) &&
+          boothNumbers.has(company.booth) &&
+          (!query || searchIndex.get(company.id)?.includes(query)) &&
+          (!filters.industries.length ||
+            filters.industries.some((value) =>
+              company.industries.includes(value),
+            )) &&
+          (!filters.saved || savedCompanyIds?.has(company.id)) &&
+          (!filters.assigned || assignedCompanyIds?.has(company.id)),
+      ),
+    [
+      companies,
+      session,
+      available,
+      boothNumbers,
+      query,
+      searchIndex,
+      filters.industries,
+      filters.saved,
+      filters.assigned,
+      savedCompanyIds,
+      assignedCompanyIds,
+    ],
+  );
+  const matchedIds = useMemo(
+    () => new Set(matching.map((company) => company.id)),
+    [matching],
+  );
+  const keyboardBooths = useMemo(
+    () =>
+      booths.filter((booth) => {
+        const company = available.get(booth.booth);
+        return company && matchedIds.has(company.id);
+      }),
+    [booths, available, matchedIds],
+  );
   const tabBooth =
     keyboardBooths.find((booth) => booth.booth === focusedBooth)?.booth ??
     keyboardBooths.find(
@@ -755,11 +836,128 @@ export default function VenueMap({
     legendOpen,
   ]);
 
+  // Hover/zoom updates do not rebuild every accessible booth button.
+  const boothElements = useMemo(
+    () =>
+      booths.map((booth) => {
+        const company = available.get(booth.booth),
+          isSelected = Boolean(company && company.id === selectedCompanyId);
+        const isAssigned = Boolean(
+            company && assignedCompanyIds?.has(company.id),
+          ),
+          isSaved = Boolean(company && savedCompanyIds?.has(company.id));
+        return (
+          <button
+            key={booth.booth}
+            type="button"
+            className="venue-map-booth"
+            ref={isSelected ? highlighted : undefined}
+            disabled={!company || !matchedIds.has(company.id)}
+            aria-label={`${session === "AM" ? "午前" : "午後"} ブース ${booth.booth} ${company?.name || "出展なし"}`}
+            aria-pressed={isSelected}
+            tabIndex={booth.booth === tabBooth ? 0 : -1}
+            onFocus={(event) => {
+              setFocusedBooth(booth.booth);
+              if (
+                supportsHoverPreview() &&
+                event.currentTarget.matches(":focus-visible")
+              ) {
+                const bounds = event.currentTarget.getBoundingClientRect();
+                previewPoint.current = {
+                  x: bounds.right,
+                  y: bounds.bottom,
+                };
+                setPreviewCompanyId(company?.id ?? null);
+              }
+            }}
+            onBlur={() => setPreviewCompanyId(null)}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse" && supportsHoverPreview()) {
+                previewPoint.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                };
+                setPreviewCompanyId(company?.id ?? null);
+              }
+            }}
+            onPointerMove={(event) => {
+              if (event.pointerType === "mouse" && supportsHoverPreview())
+                movePreview(event.clientX, event.clientY);
+            }}
+            onPointerLeave={() => setPreviewCompanyId(null)}
+            onPointerDown={(event) => {
+              if (event.pointerType === "touch") setPreviewCompanyId(null);
+            }}
+            onKeyDown={(event) => {
+              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const index = keyboardBooths.findIndex(
+                (item) => item.booth === booth.booth,
+              );
+              const nextIndex =
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? keyboardBooths.length - 1
+                    : (index +
+                        (event.key === "ArrowLeft" ? -1 : 1) +
+                        keyboardBooths.length) %
+                      keyboardBooths.length;
+              const nextBooth = keyboardBooths[nextIndex];
+              if (nextBooth)
+                viewport.current
+                  ?.querySelector<HTMLButtonElement>(
+                    `[data-booth="${nextBooth.booth}"]`,
+                  )
+                  ?.focus();
+            }}
+            data-booth={booth.booth}
+            aria-description={
+              [isAssigned && "指定企業", isSaved && "気になる"]
+                .filter(Boolean)
+                .join("、") || undefined
+            }
+            data-match={
+              company && matchedIds.has(company.id) ? "true" : "false"
+            }
+            data-company-id={company?.id}
+            data-selected={isSelected ? "true" : undefined}
+            data-assigned={isAssigned ? "true" : undefined}
+            data-saved={isSaved ? "true" : undefined}
+            style={{
+              left: `${booth.x * 100}%`,
+              top: `${booth.y * 100}%`,
+              width: `${booth.width * 100}%`,
+              height: `${booth.height * 100}%`,
+            }}
+            onClick={() => company && onSelectCompany(company)}
+          >
+            <span className="sr-only">{company?.name || "出展なし"}</span>
+          </button>
+        );
+      }),
+    [
+      booths,
+      available,
+      selectedCompanyId,
+      assignedCompanyIds,
+      savedCompanyIds,
+      session,
+      tabBooth,
+      keyboardBooths,
+      matchedIds,
+      onSelectCompany,
+      movePreview,
+    ],
+  );
+
   return (
     <section
       ref={mapRoot}
       className="venue-map"
       data-mode={mode}
+      data-map-engine={geometry.backend}
       data-detail-open={panelOpen ? "true" : undefined}
       aria-label={embedded ? "企業のブース位置" : "会場マップ"}
     >
@@ -1065,10 +1263,17 @@ export default function VenueMap({
                 ref={stage}
                 style={{
                   width: boardWidth ? `${boardWidth}px` : `${zoom}%`,
+                  height: boardHeight ? `${boardHeight}px` : undefined,
                   padding: `${viewportSize.height / 2}px ${viewportSize.width / 2}px`,
                 }}
               >
-                <div className="venue-map-canvas">
+                <div
+                  className="venue-map-canvas"
+                  style={{
+                    width: fittedWidth ? `${fittedWidth}px` : "100%",
+                    transform: `scale(${zoom / 100})`,
+                  }}
+                >
                   {/* biome-ignore lint/performance/noImgElement: Static export displays authenticated presigned R2/blob map images directly; an image optimizer cannot authenticate or preserve this offline source. */}
                   <img
                     src={url}
@@ -1089,125 +1294,7 @@ export default function VenueMap({
                       );
                     }}
                   />
-                  {booths.map((booth) => {
-                    const company = available.get(booth.booth),
-                      isSelected = Boolean(
-                        company && company.id === selectedCompanyId,
-                      );
-                    const isAssigned = Boolean(
-                        company && assignedCompanyIds?.has(company.id),
-                      ),
-                      isSaved = Boolean(
-                        company && savedCompanyIds?.has(company.id),
-                      );
-                    return (
-                      <button
-                        key={booth.booth}
-                        type="button"
-                        className="venue-map-booth"
-                        ref={isSelected ? highlighted : undefined}
-                        disabled={!company || !matchedIds.has(company.id)}
-                        aria-label={`${session === "AM" ? "午前" : "午後"} ブース ${booth.booth} ${company?.name || "出展なし"}`}
-                        aria-pressed={isSelected}
-                        tabIndex={booth.booth === tabBooth ? 0 : -1}
-                        onFocus={(event) => {
-                          setFocusedBooth(booth.booth);
-                          if (
-                            supportsHoverPreview() &&
-                            event.currentTarget.matches(":focus-visible")
-                          ) {
-                            const bounds =
-                              event.currentTarget.getBoundingClientRect();
-                            previewPoint.current = {
-                              x: bounds.right,
-                              y: bounds.bottom,
-                            };
-                            setPreviewCompanyId(company?.id ?? null);
-                          }
-                        }}
-                        onBlur={() => setPreviewCompanyId(null)}
-                        onPointerEnter={(event) => {
-                          if (
-                            event.pointerType === "mouse" &&
-                            supportsHoverPreview()
-                          ) {
-                            previewPoint.current = {
-                              x: event.clientX,
-                              y: event.clientY,
-                            };
-                            setPreviewCompanyId(company?.id ?? null);
-                          }
-                        }}
-                        onPointerMove={(event) => {
-                          if (
-                            event.pointerType === "mouse" &&
-                            supportsHoverPreview()
-                          )
-                            movePreview(event.clientX, event.clientY);
-                        }}
-                        onPointerLeave={() => setPreviewCompanyId(null)}
-                        onPointerDown={(event) => {
-                          if (event.pointerType === "touch")
-                            setPreviewCompanyId(null);
-                        }}
-                        onKeyDown={(event) => {
-                          const keys = [
-                            "ArrowLeft",
-                            "ArrowRight",
-                            "Home",
-                            "End",
-                          ];
-                          if (!keys.includes(event.key)) return;
-                          event.preventDefault();
-                          const index = keyboardBooths.findIndex(
-                            (item) => item.booth === booth.booth,
-                          );
-                          const nextIndex =
-                            event.key === "Home"
-                              ? 0
-                              : event.key === "End"
-                                ? keyboardBooths.length - 1
-                                : (index +
-                                    (event.key === "ArrowLeft" ? -1 : 1) +
-                                    keyboardBooths.length) %
-                                  keyboardBooths.length;
-                          const nextBooth = keyboardBooths[nextIndex];
-                          if (nextBooth)
-                            viewport.current
-                              ?.querySelector<HTMLButtonElement>(
-                                `[data-booth="${nextBooth.booth}"]`,
-                              )
-                              ?.focus();
-                        }}
-                        data-booth={booth.booth}
-                        aria-description={
-                          [isAssigned && "指定企業", isSaved && "気になる"]
-                            .filter(Boolean)
-                            .join("、") || undefined
-                        }
-                        data-match={
-                          company && matchedIds.has(company.id)
-                            ? "true"
-                            : "false"
-                        }
-                        data-company-id={company?.id}
-                        data-selected={isSelected ? "true" : undefined}
-                        data-assigned={isAssigned ? "true" : undefined}
-                        data-saved={isSaved ? "true" : undefined}
-                        style={{
-                          left: `${booth.x * 100}%`,
-                          top: `${booth.y * 100}%`,
-                          width: `${booth.width * 100}%`,
-                          height: `${booth.height * 100}%`,
-                        }}
-                        onClick={() => company && onSelectCompany(company)}
-                      >
-                        <span className="sr-only">
-                          {company?.name || "出展なし"}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {boothElements}
                 </div>
               </div>
             ) : (

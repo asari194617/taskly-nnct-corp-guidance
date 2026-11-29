@@ -236,6 +236,7 @@ export async function startServices(output) {
   const mime = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript",
+    ".wasm": "application/wasm",
     ".css": "text/css",
     ".json": "application/json",
     ".map": "application/json",

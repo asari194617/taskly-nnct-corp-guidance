@@ -60,6 +60,8 @@ jobs:
             apps/web/package-lock.json
             deploy/r2/package-lock.json
       - run: npm --prefix apps/web ci
+      - name: Install the pinned Rust WASM compiler
+        run: rustup show active-toolchain
       - run: npm --prefix apps/web run build
       - run: npm --prefix deploy/r2 ci
       - name: Upload static UI to its dedicated R2 bucket
@@ -93,6 +95,24 @@ jobs:
             --dump-header "$RUNNER_TEMP/guidance-offline-worker.headers" \
             --output "$RUNNER_TEMP/guidance-offline-worker.js"
           node -e 'const fs=require("node:fs"); const actual=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-offline-worker.js"); if(!actual.equals(fs.readFileSync("apps/web/out/offline-worker.js"))) throw new Error("Published offline worker differs from this release"); const headers=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-offline-worker.headers","utf8"); if(!/^content-type:\s*text\/javascript\b/im.test(headers) || !/^cache-control:.*\bno-cache\b/im.test(headers)) throw new Error("Offline worker must be JavaScript served with no-cache")'
+      - name: Verify the public WASM bytes, streaming MIME and restricted CSP
+        run: |
+          node --input-type=module <<'JS'
+          import { readdir, readFile } from 'node:fs/promises';
+          const directory = 'apps/web/out/wasm';
+          const files = (await readdir(directory)).filter(name => /^venue-map-core\.[0-9a-f]{16}\.wasm$/.test(name));
+          if (files.length !== 1) throw new Error('Expected one content-addressed camera kernel');
+          const response = await fetch(`https://nnct-corp-guidance-2026.taskly.iy0306.com/wasm/${files[0]}`, {redirect:'error'});
+          if (!response.ok || !/^application\/wasm\b/i.test(response.headers.get('content-type') || ''))
+            throw new Error('Public camera kernel must have application/wasm MIME');
+          const actual = Buffer.from(await response.arrayBuffer());
+          if (!actual.equals(await readFile(`${directory}/${files[0]}`))) throw new Error('Public WASM differs from the release');
+          const { instance } = await WebAssembly.instantiate(actual);
+          if (instance.exports.map_clamp_zoom(900) !== 800) throw new Error('Public WASM camera failed its smoke check');
+          const html = await readFile(`${process.env.RUNNER_TEMP}/guidance-map.html`, 'utf8');
+          if (!html.includes("'wasm-unsafe-eval'") || html.includes("'unsafe-eval'"))
+            throw new Error('Map CSP must allow WASM compilation without JavaScript eval');
+          JS
       - name: Record production deployment
         env:
           RELEASE_SHA: ${{ needs.release.outputs.sha }}

@@ -36,6 +36,9 @@ test("Mobile Safari restores native IndexedDB snapshots and map image bytes thro
       }),
     ).toBeDisabled();
     await expectOfflineMap(page);
+    await expect(
+      page.locator('.venue-map[data-mode="fullscreen"]'),
+    ).toHaveAttribute("data-map-engine", "wasm");
     const restored = await readOfflineSnapshot(page);
     expect(requireValue(restored.active).pack.session.scope).toBe(
       prepared.pack.session.scope,

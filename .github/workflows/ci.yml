@@ -29,6 +29,8 @@ jobs:
           python-version: "3.14.10"
       - run: npm --prefix apps/web ci
       - run: python3 -m pip install -r requirements-lint.txt
+      - name: Install the pinned Rust formatter and linter
+        run: rustup show active-toolchain
       - run: npm --prefix apps/web run lint
       - run: npm --prefix apps/web run format:check
   metadata:
@@ -129,6 +131,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
+      - name: Install the pinned Rust WASM compiler
+        run: rustup show active-toolchain
       - run: npm run typecheck
       - name: Test Web and require 80% line coverage
         run: |
@@ -223,6 +227,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm --prefix apps/web ci
+      - name: Install the pinned Rust WASM compiler
+        run: rustup show active-toolchain
       - run: npm --prefix apps/web exec -- playwright install --with-deps chromium webkit
       - run: node scripts/e2e-run.mjs
       - if: always()
@@ -320,19 +326,53 @@ jobs:
           builder=$(sed -nE 's/^FROM golang:([0-9.]+)-alpine.* AS build$/\1/p' Dockerfile)
           test -n "$declared" && test "$builder" = "$declared"
       - run: docker build --tag guidance-ci:${{ github.sha }} .
+  map-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install the pinned Rust compiler and LLVM coverage tools
+        run: rustup show active-toolchain
+      - name: Build and execute the actual release WASM
+        run: |
+          node scripts/build-map-wasm.mjs
+          node --test scripts/map-wasm.test.mjs
+      - name: Install the pinned native coverage collector
+        run: cargo install cargo-llvm-cov --version 0.6.21 --locked
+      - name: Test the Rust camera kernel and require 80% source line coverage
+        run: |
+          mkdir -p coverage
+          cargo llvm-cov --manifest-path crates/venue-map-core/Cargo.toml --locked \
+            --ignore-filename-regex '/tests/' --lcov --output-path coverage/rust-map.lcov \
+            --fail-under-lines 80
+          node .github/scripts/coverage-summary.mjs lcov coverage/rust-map.lcov rust-map.json 80
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-rust-map
+          path: |
+            rust-map.json
+            coverage/rust-map.lcov
+          retention-days: 14
+          if-no-files-found: ignore
   required-ci:
     if: always()
-    needs: [api, web, data-tools, e2e, mcp-e2e, production-build, quality]
+    needs:
+      [api, web, data-tools, e2e, mcp-e2e, production-build, quality, map-wasm]
     runs-on: ubuntu-latest
     steps:
       - name: Require every quality check, test and production build
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
-          test "$RESULTS" = 'success,success,success,success,success,success,success'
+          test "$RESULTS" = 'success,success,success,success,success,success,success,success'
   coverage-comment:
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: [metadata, api, web, data-tools, e2e, mcp-e2e]
+    needs: [metadata, api, web, data-tools, e2e, mcp-e2e, map-wasm]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -373,6 +413,7 @@ jobs:
               ['API とコマンド（Go ステートメント）', 'api'],
               ['インポーター（Go ステートメント）', 'importer'],
               ['Web（行カバレッジ）', 'web'],
+              ['Rust 地図カーネルのネイティブ実行（行カバレッジ）', 'rust-map'],
               ['Service Worker の単体実行（行カバレッジ）', 'offline-worker'],
               ['PDF 抽出（Python ステートメント）', 'extractor'],
               ['Chromium E2E（行カバレッジ）', 'e2e'],

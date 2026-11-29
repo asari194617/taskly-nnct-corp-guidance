@@ -46,6 +46,7 @@ jobs:
               ['API とコマンド（Go ステートメント）', 'api'],
               ['インポーター（Go ステートメント）', 'importer'],
               ['Web（行カバレッジ）', 'web'],
+              ['Rust 地図カーネルのネイティブ実行（行カバレッジ）', 'rust-map'],
               ['Service Worker の単体実行（行カバレッジ）', 'offline-worker'],
               ['PDF 抽出（Python ステートメント）', 'extractor'],
               ['Chromium E2E（行カバレッジ）', 'e2e'],

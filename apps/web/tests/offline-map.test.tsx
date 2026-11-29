@@ -17,6 +17,13 @@ vi.mock("../lib/offline-store", async (original) => ({
   saveOfflineMap: vi.fn(),
 }));
 
+vi.mock("../lib/map-geometry", async () => {
+  const actual = await vi.importActual<typeof import("../lib/map-geometry")>(
+    "../lib/map-geometry",
+  );
+  return { ...actual, loadMapGeometry: async () => actual.javascriptGeometry };
+});
+
 const session = {
   scope: "qa-profile",
   generation: "qa-generation",

@@ -20,13 +20,23 @@ export async function generateOfflineShell(root) {
       if (item.isSymbolicLink())
         throw new Error("Offline shell symlinks are forbidden");
       if (item.isDirectory()) await collect(path);
-      else if (item.isFile() && /\.(js|css|woff2?|svg|png)$/.test(item.name)) {
+      else if (
+        item.isFile() &&
+        /\.(js|css|woff2?|svg|png|wasm)$/.test(item.name)
+      ) {
         const file = `/${relative(root, path).replaceAll("\\", "/")}`;
         paths.push({ path: file, file });
       }
     }
   }
   await collect(resolve(root, "_next/static"));
+  // The camera kernel is a public build asset, never a private venue drawing.
+  // Older fixtures/builds need no WASM, so absence of this directory is valid.
+  try {
+    await collect(resolve(root, "wasm"));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const assets = await Promise.all(
     paths
       .sort((a, b) => a.path.localeCompare(b.path))
