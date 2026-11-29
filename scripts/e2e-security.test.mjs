@@ -24,6 +24,10 @@ test("the loopback browser stack enforces the deployed CSP and hashes the final 
       await writeFile(join(root, page, "index.html"), html);
     }
     await mkdir(join(root, "_next/static"), { recursive: true });
+    await writeFile(
+      join(root, "_next/static/coverage.js.map"),
+      '{"version":3}',
+    );
     await writeFile(join(root, "taskly-logo.svg"), "<svg/>");
     await prepareSyntheticCSP(root);
     const protectedHTML = await readFile(join(root, "map/index.html"), "utf8");
@@ -51,6 +55,11 @@ test("the loopback browser stack enforces the deployed CSP and hashes the final 
       ),
     );
     const worker = await readFile(join(root, "offline-worker.js"), "utf8");
+    assert.ok(!worker.includes("coverage.js.map"));
+    assert.equal(
+      await readFile(join(root, "_next/static/coverage.js.map"), "utf8"),
+      '{"version":3}',
+    );
     assert.ok(
       worker.includes(
         JSON.stringify({

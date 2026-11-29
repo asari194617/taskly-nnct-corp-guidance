@@ -1,13 +1,23 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { files, secureHTML } from "../deploy/r2/plan.mjs";
+import { secureHTML } from "../deploy/r2/plan.mjs";
 import { generateOfflineShell } from "../deploy/r2/offline-shell.mjs";
 
 export async function prepareSyntheticCSP(root) {
-  for (const key of (await files(root)).filter((key) =>
-    key.endsWith(".html"),
-  )) {
-    const path = join(root, key);
+  // Coverage builds also contain source maps. They stay local to the test
+  // stack; do not relax the production deployment asset allowlist for them.
+  const pages = [];
+  async function collect(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isSymbolicLink())
+        throw new Error("Synthetic UI symlinks are forbidden");
+      if (entry.isDirectory()) await collect(path);
+      else if (entry.isFile() && entry.name.endsWith(".html")) pages.push(path);
+    }
+  }
+  await collect(root);
+  for (const path of pages) {
     const html = await readFile(path, "utf8");
     if (html.includes('http-equiv="Content-Security-Policy"')) continue;
     // Reuse the deployed CSP, including hashes of the actual inline scripts.
