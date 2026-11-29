@@ -1114,7 +1114,7 @@ describe("interactive private venue map", () => {
         clientY: 100,
       }),
     );
-    expect(map.scrollLeft).toBe(240);
+    await waitFor(() => expect(map.scrollLeft).toBe(240));
     expect(map.scrollTop).toBe(180);
     expect(
       screen.getByRole("button", { name: "マップの表示をリセット" }),
@@ -1405,11 +1405,64 @@ describe("interactive private venue map", () => {
     });
     fireEvent(map, zoom);
     expect(zoom.defaultPrevented).toBe(true);
-    expect(
-      screen.getByRole("button", { name: "マップの表示をリセット" }),
-    ).toHaveAccessibleDescription("現在の倍率 200パーセント");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "マップの表示をリセット" }),
+      ).toHaveAccessibleDescription("現在の倍率 200パーセント"),
+    );
     expect(map.scrollLeft).toBe(250);
     expect(map.scrollTop).toBe(125);
+  });
+
+  it("coalesces wheel bursts without losing zoom or anchors and cancels stale frames", async () => {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      callbacks.push(callback);
+      return callbacks.length;
+    });
+    const cancel = vi
+      .spyOn(window, "cancelAnimationFrame")
+      .mockImplementation(() => {});
+    const view = render(<VenueMap {...props()} />);
+    await screen.findByRole("img", { name: "検証1階マップ" });
+    const map = screen.getByRole("region", { name: "操作できる会場マップ" });
+    map.scrollLeft = 100;
+    map.scrollTop = 50;
+    const wheel = () =>
+      fireEvent(
+        map,
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+          deltaY: -Math.log(2) / 0.005,
+          clientX: 50,
+          clientY: 25,
+        }),
+      );
+    wheel();
+    wheel();
+    wheel();
+    expect(callbacks).toHaveLength(1);
+    const reset = screen.getByRole("button", {
+      name: "マップの表示をリセット",
+    });
+    expect(reset).toHaveAccessibleDescription("現在の倍率 100パーセント");
+    act(() => callbacks[0](0));
+    expect(reset).toHaveAccessibleDescription("現在の倍率 800パーセント");
+    expect(map.scrollLeft).toBe(1150);
+    expect(map.scrollTop).toBe(575);
+    // A clamped wheel still commits its anchor without rebuilding the map.
+    wheel();
+    act(() => callbacks[1](0));
+    fireEvent.click(reset);
+    wheel();
+    fireEvent.click(reset);
+    expect(cancel).toHaveBeenCalledWith(3);
+    expect(reset).toHaveAccessibleDescription("現在の倍率 100パーセント");
+    wheel();
+    view.unmount();
+    expect(cancel).toHaveBeenCalledWith(4);
   });
 
   it("supports a two-touch pinch and never opens a booth as the gesture ends", async () => {
@@ -1461,18 +1514,22 @@ describe("interactive private venue map", () => {
       clientX: 250,
       clientY: 50,
     });
-    expect(
-      screen.getByRole("button", { name: "マップの表示をリセット" }),
-    ).toHaveAccessibleDescription("現在の倍率 200パーセント");
+    fireEvent.pointerUp(map, { pointerId: 2, pointerType: "touch" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "マップの表示をリセット" }),
+      ).toHaveAccessibleDescription("現在の倍率 200パーセント"),
+    );
     expect(map.scrollLeft).toBe(50);
     expect(map.scrollTop).toBe(50);
-    fireEvent.pointerUp(map, { pointerId: 2, pointerType: "touch" });
     fireEvent.pointerMove(map, {
       pointerId: 1,
       pointerType: "touch",
       clientX: 40,
       clientY: 40,
     });
+    expect(map.scrollLeft).toBe(60);
+    expect(map.scrollTop).toBe(60);
     fireEvent.pointerCancel(map, { pointerId: 1, pointerType: "touch" });
     fireEvent.click(booth, { detail: 1 });
     expect(options.onSelectCompany).not.toHaveBeenCalled();

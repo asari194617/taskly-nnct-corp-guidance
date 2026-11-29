@@ -12,3 +12,4 @@ coverage
 *.dump
 *.out
 __pycache__
+crates/**/target

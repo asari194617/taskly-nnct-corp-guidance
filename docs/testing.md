@@ -2,7 +2,7 @@
 
 オフライン対応では実Service Worker・IndexedDBを使うブラウザー検証も実行します。Service Workerの実行カバレッジはページE2Eと分けてNodeで計測し、行・分岐・関数80%以上を要求します。PRレポートとLCOV artifact、再現手順は [オフライン参照](offline.md) に記載しています。
 
-CI は PR と main の全変更で動作します。パスによる省略やセルフホストランナーへの切り替えはありません。`required-ci` は API、Web、データ抽出、ブラウザー E2E、MCP HTTP E2E、Linux 本番イメージ、品質チェックの7ジョブがすべて成功した場合だけ成功します。
+CI は PR と main の全変更で動作します。パスによる省略やセルフホストランナーへの切り替えはありません。`required-ci` は API、Web、データ抽出、ブラウザー E2E、MCP HTTP E2E、Linux 本番イメージ、品質チェック、Rust/WASM の8ジョブがすべて成功した場合だけ成功します。
 
 ## 計測する範囲
 
@@ -11,6 +11,7 @@ CI は PR と main の全変更で動作します。パスによる省略やセ�
 | Go アプリケーション全体 | `go test -race -coverprofile`、API と各コマンド         | statements 80%以上                   |
 | インポーター            | 同じ Go プロファイルの対象コマンド                      | statements 80%以上                   |
 | Web                     | Vitest + V8、アプリケーションコード                     | lines 80%以上                        |
+| Rust 地図カーネル       | cargo-llvm-cov、テストを除くネイティブ Rust ソース      | lines 80%以上                        |
 | Service Worker          | 配備する関数そのものをNodeで実行                        | lines・branches・functions 各80%以上 |
 | PDF 抽出器              | coverage.py、テストコードを除く scripts                 | statements 80%以上                   |
 | 実 MySQL 結合テスト     | `^TestMySQL` だけを実行し、`internal/server` 全体を計測 | statements 80%以上                   |
@@ -19,6 +20,19 @@ CI は PR と main の全変更で動作します。パスによる省略やセ�
 MCP の API スイート・実 MySQL コンポーネントも、それぞれ既存の全体プロファイルから `internal/server/mcp` で始まる全ファイルをリテラルの prefix として集計し、statements 80%以上を必須にします。API スイートは MySQL を利用できる CI では結合テストも含むため、単体だけの値とは表示しません。元の API 全体・実 MySQL 全体の分母と80%の基準は変更しません。PR では2つの MCP 達成率と、MCP HTTP E2E の18項目の件数を別々に表示します。 prefix 集計には covered/total の statements も表示します。今回の最終ローカルプロファイルでは、MCP は単体を含む全 Go テストで339/355（95.49%）、独立した実 MySQL テストで308/355（86.76%）です。未絞り込みの全 Go は1412/1518（93.02%）、実 MySQL は1157/1350（85.70%）で、これらの分母から MCP を除外していません。CI はその実行時の値を改めて計測します。
 
 単体テストの合算値と結合・E2E 単独の実行範囲は別の指標です。後者の値を単体カバレッジと合算したり、操作が通っただけで100%と見なしたりしません。行カバレッジだけで全分岐の正しさは保証されないため、未認証・状態不一致・他ユーザー・不正パス・失効・障害時のケースもテストします。
+
+Rust のカバレッジはネイティブテストから取得し、ブラウザーの V8 カバレッジに WASM 実行を加算しません。`map-wasm` ジョブはリリース用の `wasm32-unknown-unknown` バイナリを Node の WebAssembly API で実行した後、`cargo llvm-cov` でソース行の80%以上を要求します。`coverage-rust-map` artifact と PR 表に結果を残します。Web・E2E・本番配備も同じ固定 Rust toolchain でソースからビルドし、生成バイナリは Git に含めません。R2 では `application/wasm` で配信し、配備後に公開バイナリとリリース成果物の一致を検査します。オフライン用の公開シェルにも内容ハッシュ付き WASM を含め、CSP は `wasm-unsafe-eval` のみ追加し JavaScript の `unsafe-eval` を許可しません。
+
+```sh
+rustup show active-toolchain
+node scripts/build-map-wasm.mjs
+node --test scripts/map-wasm.test.mjs
+cargo install cargo-llvm-cov --version 0.6.21 --locked
+mkdir -p coverage
+cargo llvm-cov --manifest-path crates/venue-map-core/Cargo.toml --locked \
+  --ignore-filename-regex '/tests/' --lcov --output-path coverage/rust-map.lcov \
+  --fail-under-lines 80
+```
 
 Go の実 MySQL 結合テストとブラウザー E2E は CI 専用の MySQL 9.7.4 LTS と架空ユーザーを使い、OAuth PKCE、認証が必要な資料・企業情報、ユーザー別ブックマークと名簿番号設定、別端末からの共有、署名付き文書 URL、ログアウトと失効を確認します。本番の認証サービスや実際の配布資料は使いません。
 

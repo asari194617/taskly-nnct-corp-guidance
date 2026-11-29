@@ -44,10 +44,17 @@ test("the worker contains only exact public build files and deterministic revisi
         "public fixture",
       );
     await writeFile(join(root, "guidebook.pdf"), "never include");
+    await mkdir(join(root, "wasm"));
+    const wasmPath = "/wasm/venue-map-core.0123456789abcdef.wasm";
+    await writeFile(
+      join(root, wasmPath),
+      Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
+    );
     const first = await generateOfflineShell(root),
       second = await generateOfflineShell(root);
     assert.equal(first.revision, second.revision);
-    assert.equal(first.assets.length, 11);
+    assert.equal(first.assets.length, 12);
+    assert.ok(first.assets.some((asset) => asset.path === wasmPath));
     assert.ok(
       first.assets.every(
         (asset) => !/[?]|\.pdf|\.map$|\.json$/.test(asset.path),
@@ -114,6 +121,11 @@ test("emitted worker installs against canonical redirects and serves offline que
     await mkdir(join(root, "_next/static"), { recursive: true });
     await writeFile(join(root, "_next/static", "app.js"), "publicBootstrap();");
     served.set("/_next/static/app.js", "publicBootstrap();");
+    await mkdir(join(root, "wasm"));
+    const wasmPath = "/wasm/venue-map-core.0123456789abcdef.wasm";
+    const wasmBytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+    await writeFile(join(root, wasmPath), wasmBytes);
+    served.set(wasmPath, wasmBytes);
     server = createServer((req, res) => {
       const url = new URL(req.url, "http://synthetic.invalid");
       requests.push(url.pathname);
@@ -132,7 +144,11 @@ test("emitted worker installs against canonical redirects and serves offline que
         res.writeHead(404);
         return res.end();
       }
-      res.writeHead(200);
+      res.writeHead(200, {
+        "Content-Type": url.pathname.endsWith(".wasm")
+          ? "application/wasm"
+          : "text/plain",
+      });
       res.end(served.get(url.pathname));
     });
     await new Promise((ok, fail) =>
@@ -237,6 +253,23 @@ test("emitted worker installs against canonical redirects and serves offline que
       );
       await Promise.all(waits);
     }
+    let wasmResult;
+    handlers.get("fetch")({
+      request: {
+        url: origin + wasmPath,
+        method: "GET",
+        headers: new Headers(),
+        mode: "cors",
+      },
+      respondWith(promise) {
+        wasmResult = promise;
+      },
+      waitUntil() {},
+    });
+    const wasmResponse = await wasmResult;
+    assert.equal(wasmResponse.headers.get("content-type"), "application/wasm");
+    const module = await WebAssembly.compile(await wasmResponse.arrayBuffer());
+    assert.ok(module instanceof WebAssembly.Module);
     const keys = [...stores.values()][0].keys();
     for (const key of keys)
       assert.ok(!key.includes("?") && !key.endsWith("/index.html"));

@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startServices } from "./e2e-services.mjs";
 import { startObjectStore, syntheticObjectStore } from "./e2e-object-store.mjs";
+import { prepareSyntheticCSP } from "./e2e-security.mjs";
 import {
   syntheticGuidanceClientID,
   syntheticEventID,
@@ -85,12 +86,13 @@ async function waitReady(url, service) {
   throw Error(`E2E ${service} did not become ready`);
 }
 try {
-  // Both harness checks use loopback ports and run before any long-lived stack.
+  // Harness checks run before any long-lived loopback stack.
   await run(process.execPath, [
     "--test",
     "--test-concurrency=1",
     "scripts/e2e-object-store.test.mjs",
     "scripts/e2e-services.test.mjs",
+    "scripts/e2e-security.test.mjs",
   ]);
   const administrator = await mysql.createConnection({
     host,
@@ -388,6 +390,7 @@ try {
   ]);
   if (process.env.E2E_SKIP_BUILD !== "1")
     await run("npm", ["run", "build"], web);
+  await prepareSyntheticCSP(resolve(web, "out"));
   await run("go", ["build", "-o", resolve(privateDir, "api"), "./cmd/api"]);
   await run(
     "go",

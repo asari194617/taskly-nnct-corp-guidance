@@ -40,6 +40,18 @@ test("public JPEG OGP uses its actual MIME without admitting private images or P
   for (const key of ["private/ogp.jpg", "data/ogp.jpg", "guidebook.pdf"])
     assert.throws(() => metadata(key));
 });
+test("content-addressed public WASM has streaming MIME and immutable caching", () => {
+  assert.deepEqual(metadata("wasm/venue-map-core.0123456789abcdef.wasm"), {
+    ContentType: "application/wasm",
+    CacheControl: "public, max-age=31536000, immutable",
+  });
+  assert.deepEqual(metadata("wasm/development.wasm"), {
+    ContentType: "application/wasm",
+    CacheControl: "no-cache",
+  });
+  for (const key of ["private/map.wasm", "data/map.wasm", ".env.wasm"])
+    assert.throws(() => metadata(key));
+});
 test("CSP hashes bootstrap bytes and permits only trusted signed document image origins", () => {
   const script = 'self.__next_f.push([1,"synthetic"]);';
   const html = secureHTML(
@@ -53,6 +65,8 @@ test("CSP hashes bootstrap bytes and permits only trusted signed document image 
   );
   assert.ok(html.includes("connect-src 'self' https://api.example.test"));
   assert.ok(html.includes("worker-src 'self'"));
+  assert.ok(html.includes("script-src 'self' 'wasm-unsafe-eval'"));
+  assert.ok(!html.includes("'unsafe-eval'"));
   assert.ok(
     html.includes(
       "img-src 'self' blob: https://cdn.taskly.iy0306.com https://api.example.test",

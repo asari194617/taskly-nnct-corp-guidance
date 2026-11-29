@@ -15,16 +15,34 @@ const commands = {
     [process.execPath, [biome, "lint", "--error-on-warnings", "."]],
     ["python3", ["-m", "ruff", "check", "."]],
     ["bash", ["scripts/lint-go.sh"]],
+    [
+      "cargo",
+      [
+        "clippy",
+        "--manifest-path",
+        "crates/venue-map-core/Cargo.toml",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings",
+      ],
+    ],
   ],
   format: [
     [process.execPath, [biome, "format", "--write", "."]],
     ["python3", ["-m", "ruff", "format", "."]],
     ["bash", ["scripts/format-go.sh", "--write"]],
+    ["cargo", ["fmt", "--manifest-path", "crates/venue-map-core/Cargo.toml"]],
   ],
   "format:check": [
     [process.execPath, [biome, "format", "."]],
     ["python3", ["-m", "ruff", "format", "--check", "."]],
     ["bash", ["scripts/format-go.sh", "--check"]],
+    [
+      "cargo",
+      ["fmt", "--manifest-path", "crates/venue-map-core/Cargo.toml", "--check"],
+    ],
   ],
 };
 

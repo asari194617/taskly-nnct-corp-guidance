@@ -14,6 +14,7 @@ const types = {
   ".woff2": "font/woff2",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".wasm": "application/wasm",
 };
 export function metadata(key) {
   const extension = key.slice(key.lastIndexOf("."));
@@ -21,9 +22,11 @@ export function metadata(key) {
     throw new Error(`Disallowed deployment asset: ${key}`);
   return {
     ContentType: types[extension],
-    CacheControl: key.startsWith("_next/static/")
-      ? "public, max-age=31536000, immutable"
-      : "no-cache",
+    CacheControl:
+      key.startsWith("_next/static/") ||
+      /^wasm\/venue-map-core\.[0-9a-f]{16}\.wasm$/.test(key)
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
   };
 }
 export async function files(root, directory = root) {
@@ -88,7 +91,7 @@ export function secureHTML(html, apiOrigin, documentOrigin) {
     for (const child of node.childNodes ?? []) visit(child);
   }
   visit(parse(html, { scriptingEnabled: true }));
-  const policy = `default-src 'none'; script-src 'self' ${[...new Set(hashes)].join(" ")}; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${api.origin}${documentSource}; img-src 'self' blob: https://cdn.taskly.iy0306.com ${api.origin}${documentSource}; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' ${api.origin}`;
+  const policy = `default-src 'none'; script-src 'self' 'wasm-unsafe-eval' ${[...new Set(hashes)].join(" ")}; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${api.origin}${documentSource}; img-src 'self' blob: https://cdn.taskly.iy0306.com ${api.origin}${documentSource}; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' ${api.origin}`;
   return html.replace(
     /<head>/i,
     `<head><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`,

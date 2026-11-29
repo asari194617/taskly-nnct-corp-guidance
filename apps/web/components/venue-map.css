@@ -43,6 +43,8 @@
 .venue-map-canvas {
   width: 100%;
   position: relative;
+  transform-origin: top left;
+  will-change: transform;
 }
 .venue-map-canvas > img {
   display: block;

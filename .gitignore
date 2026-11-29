@@ -41,3 +41,7 @@ python-coverage.json
 *.tsbuildinfo
 /apps/web/test-results/
 /.e2e/
+/crates/venue-map-core/target/
+/apps/web/public/wasm/
+/apps/web/lib/generated/map-wasm-asset.ts
+/rust-map.json

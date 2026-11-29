@@ -126,6 +126,9 @@ for (const size of [
           await route.continue();
         });
       }
+      const wasmResponse = page.waitForResponse(
+        /\/wasm\/venue-map-core\.[a-f0-9]{16}\.wasm$/,
+      );
       await login(page);
       const metadata = await (
         await page.request.get(`${API}/api/guidance`)
@@ -139,6 +142,18 @@ for (const size of [
         expect(document.image_height).toBe(100);
       }
       const map = page.locator('.venue-map[data-mode="fullscreen"]');
+      await expect(map).toHaveAttribute("data-map-engine", "wasm");
+      const wasm = await wasmResponse;
+      expect(wasm.status()).toBe(200);
+      expect(wasm.headers()["content-type"]).toContain("application/wasm");
+      expect([...(await wasm.body()).subarray(0, 4)]).toEqual([
+        0, 97, 115, 109,
+      ]);
+      const policy = await page
+        .locator('meta[http-equiv="Content-Security-Policy"]')
+        .getAttribute("content");
+      expect(policy).toContain("'wasm-unsafe-eval'");
+      expect(policy).not.toContain("'unsafe-eval'");
       const viewport = map.getByRole("region", {
         name: "操作できる会場マップ",
         exact: true,
@@ -215,12 +230,14 @@ for (const size of [
           page.getByRole("status", { name: "オフライン用データ", exact: true }),
         ).toHaveAttribute("data-offline", "true");
         await expect(first).toBeVisible();
+        await expect(map).toHaveAttribute("data-map-engine", "wasm");
         await expect(reset).toHaveAccessibleDescription(
           "現在の倍率 100パーセント",
         );
         await expectCentered(viewport);
         await page.goto("/map/?session=AM&focus=AM-1");
         await expect(first).toBeVisible();
+        await expect(map).toHaveAttribute("data-map-engine", "wasm");
         await expect(reset).toHaveAccessibleDescription(
           "現在の倍率 100パーセント",
         );
@@ -252,3 +269,44 @@ for (const size of [
     });
   });
 }
+
+test.describe("Map engine resilience", () => {
+  // Exercise an unavailable Wasm download rather than a service-worker hit.
+  test.use({ serviceWorkers: "block" });
+
+  test("a failed Wasm download retains an interactive map and accessible booth details", async ({
+    page,
+  }) => {
+    let failedDownloads = 0;
+    await page.route(/\/wasm\/venue-map-core\.[a-f0-9]{16}\.wasm$/, (route) => {
+      failedDownloads++;
+      return route.abort("failed");
+    });
+    await login(page);
+    const map = page.locator('.venue-map[data-mode="fullscreen"]');
+    await expect(map).toHaveAttribute("data-map-engine", "javascript");
+    await expect(
+      map.getByRole("img", { name: "検証1階マップ", exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => failedDownloads).toBeGreaterThan(0);
+    const viewport = map.getByRole("region", {
+      name: "操作できる会場マップ",
+      exact: true,
+    });
+    await viewport.focus();
+    await page.keyboard.press("+");
+    await expect(
+      map.getByRole("button", { name: "マップの表示をリセット", exact: true }),
+    ).toHaveAccessibleDescription("現在の倍率 125パーセント");
+    const booth = map.getByRole("button", {
+      name: "午前 ブース 1 架空あおばソフト",
+      exact: true,
+    });
+    await booth.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("region", { name: "架空あおばソフト", exact: true }),
+    ).toBeVisible();
+    await expect(map).toHaveAttribute("data-map-engine", "javascript");
+  });
+});
