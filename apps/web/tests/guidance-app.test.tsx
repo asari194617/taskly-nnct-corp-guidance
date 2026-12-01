@@ -336,7 +336,7 @@ describe("first-visit guide tour", () => {
 });
 
 describe("authentication and private content", () => {
-  it("shows only Taskly sign-in and branding before authentication", async () => {
+  it("introduces the service and Taskly sign-in without exposing private content", async () => {
     window.localStorage.removeItem(firstVisitTourKey);
     failures.set("/api/me", 401);
     render(<GuidanceApp />);
@@ -344,6 +344,27 @@ describe("authentication and private content", () => {
       "ログイン状態を確認しています",
     );
     await screen.findByRole("button", { name: "Tasklyでログイン" });
+    expect(screen.getByText("長岡高専の学生向け")).toBeVisible();
+    expect(
+      screen.getByText(
+        "参加企業を調べて、指定ブースや当日の見学予定を確認できます。",
+      ),
+    ).toBeVisible();
+    const introduction = screen.getByRole("region", {
+      name: "ログインするとできること",
+    });
+    expect(
+      within(introduction)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "企業を探して保存",
+      "指定ブースと見学予定",
+      "会場マップで位置を確認",
+      "見学・アンケートの記録",
+    ]);
+    expect(within(introduction).getByRole("list")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     const brand = screen.getByRole("link", {
       name: "Taskly 企業ガイダンス ホーム",
     });
@@ -361,6 +382,18 @@ describe("authentication and private content", () => {
     ).not.toBeInTheDocument();
     expect(window.localStorage.getItem(firstVisitTourKey)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("still explains expiration when a previously verified session is rejected", async () => {
+    await ready();
+    failures.set("/api/me", 401);
+    fireEvent(window, new Event("online"));
+    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "ログインの有効期限が切れました",
+    );
+    expect(
+      screen.queryByText(dataset.companies[0].name),
+    ).not.toBeInTheDocument();
   });
   it("retries unavailable connections without exposing the dataset", async () => {
     failures.set("/api/me", new Error("offline"));

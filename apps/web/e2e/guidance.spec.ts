@@ -422,11 +422,45 @@ async function expectTextOnlyHover(page: Page, link: Locator) {
 
 test("Taskly branding, social metadata and legacy URLs are usable before login", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/index.html?view=map&focus=AM-1#booth");
   await expect(
     page.getByRole("button", { name: "Tasklyでログイン" }),
   ).toBeVisible();
+  await expect(page.locator(".welcome-action").getByRole("alert")).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText("長岡高専の学生向け", { exact: true }),
+  ).toBeVisible();
+  const introduction = page.getByRole("region", {
+    name: "ログインするとできること",
+    exact: true,
+  });
+  await expect(introduction.getByRole("heading", { level: 3 })).toHaveText([
+    "企業を探して保存",
+    "指定ブースと見学予定",
+    "会場マップで位置を確認",
+    "見学・アンケートの記録",
+  ]);
+  await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(
+        page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.locator("body").evaluate((body) => body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: info.outputPath(`guest-${width}-${colorScheme}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => new URL(page.url()).pathname).toBe("/map/");
   expect(new URL(page.url()).searchParams.has("view")).toBe(false);
   expect(new URL(page.url()).searchParams.get("focus")).toBe("AM-1");
