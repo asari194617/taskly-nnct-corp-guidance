@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { api, APIError, API_URL, documentURL } from "../lib/api";
+import {
+  api,
+  APIError,
+  API_URL,
+  documentURL,
+  guidancePreview,
+} from "../lib/api";
 
 describe("authenticated API client", () => {
   it("sends cookies and prevents cache storage for JSON", async () => {
@@ -96,4 +102,32 @@ describe("authenticated API client", () => {
       await expect(documentURL("test")).rejects.toMatchObject({ status });
     },
   );
+});
+
+describe("public preview API client", () => {
+  it("omits account cookies and requests only the fixed preview", async () => {
+    const payload = {
+      companies: [
+        { name: "サンプル", session: "AM", booth: 1, industries: [] },
+      ],
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(payload)));
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+    await expect(guidancePreview(signal)).resolves.toEqual(payload);
+    expect(fetch).toHaveBeenCalledWith(`${API_URL}/api/preview`, {
+      credentials: "omit",
+      cache: "no-store",
+      signal,
+    });
+  });
+  it("returns a typed error when the public preview is unavailable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("", { status: 503 })),
+    );
+    await expect(guidancePreview()).rejects.toMatchObject({ status: 503 });
+  });
 });

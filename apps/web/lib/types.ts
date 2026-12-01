@@ -7,6 +7,11 @@ export type Company = {
   industries: string[];
   source_page: number;
 };
+export type PreviewCompany = Pick<
+  Company,
+  "name" | "session" | "booth" | "industries"
+>;
+export type GuidancePreview = { companies: PreviewCompany[] };
 export type Slot = {
   id: string;
   session: string;

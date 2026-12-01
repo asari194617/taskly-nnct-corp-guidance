@@ -33,6 +33,9 @@ import IndustryChips from "./industry-chips";
 import HomeDashboard from "./home-dashboard";
 import FirstVisitTour from "./first-visit-tour";
 import GuestIntroduction from "./guest-introduction";
+import CompanyCardView from "./company-card";
+import CompanySearchField from "./company-search-field";
+import LoginDialog from "./login-dialog";
 import { useDocumentNavigation } from "./use-document-navigation";
 import { useEventTime } from "./use-event-time";
 import { formatScheduleTime, type EventTimeState } from "../lib/event-time";
@@ -163,9 +166,6 @@ function intercept(event: MouseEvent<HTMLAnchorElement>, action: () => void) {
 function timeLabel(value: string) {
   return formatScheduleTime(value);
 }
-function sessionLabel(value: string) {
-  return value === "AM" ? "午前" : value === "PM" ? "午後" : value;
-}
 function normalized(value: string) {
   return value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
 }
@@ -199,6 +199,7 @@ export default function GuidanceApp({
     "loading" | "signed-out" | "ready" | "error"
   >("loading");
   const [error, setError] = useState("");
+  const [loginRoute, setLoginRoute] = useState<RouteState | null>(null);
   const [offline, setOffline] = useState(false);
   const [offlineSession, setOfflineSession] = useState<OfflineSession | null>(
     null,
@@ -787,7 +788,22 @@ export default function GuidanceApp({
     await finishPendingLogout();
     setBusy(false);
   }
+  function requireLogin(view: View = "search") {
+    setLoginRoute({ ...routeRef.current, view, company: "" });
+  }
+  async function startLogin(target: RouteState = routeRef.current) {
+    localLogoutIntent(false);
+    await setOfflineLogoutIntent(false);
+    try {
+      window.sessionStorage.setItem(returnKey, routeHref(target));
+    } catch {}
+    window.location.href = `${API_URL}/auth/start`;
+  }
   function navigate(view: View) {
+    if (status !== "ready") {
+      requireLogin(view);
+      return;
+    }
     changeRoute({ view, company: "" });
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -908,7 +924,7 @@ export default function GuidanceApp({
               homeHref={routeHref({ ...route, view: "home", company: "" })}
             />
           </div>
-          {ready && menu(false)}
+          {(ready || status === "signed-out") && menu(false)}
           <div className="header-right">
             {ready && (
               <HeaderActions
@@ -963,7 +979,10 @@ export default function GuidanceApp({
         )}
         {!ready ? (
           <main id="main" className="welcome-main">
-            <GuestIntroduction>
+            <GuestIntroduction
+              enabled={status === "signed-out"}
+              onRequireLogin={() => requireLogin()}
+            >
               <div className="welcome-action">
                 {status === "loading" ? (
                   <div className="loading-line" role="status">
@@ -977,17 +996,7 @@ export default function GuidanceApp({
                       <Button
                         size="large"
                         disabled={busy || offline}
-                        onClick={async () => {
-                          localLogoutIntent(false);
-                          await setOfflineLogoutIntent(false);
-                          try {
-                            window.sessionStorage.setItem(
-                              returnKey,
-                              routeHref(routeRef.current),
-                            );
-                          } catch {}
-                          window.location.href = `${API_URL}/auth/start`;
-                        }}
+                        onClick={() => void startLogin()}
                       >
                         学校のメールアドレスでログイン
                       </Button>
@@ -1162,6 +1171,14 @@ export default function GuidanceApp({
             </main>
             {menu(true)}
           </>
+        )}
+        {!ready && status === "signed-out" && menu(true)}
+        {loginRoute && !ready && (
+          <LoginDialog
+            onClose={() => setLoginRoute(null)}
+            onLogin={() => void startLogin(loginRoute)}
+            disabled={busy || offline}
+          />
         )}
         {ready && settingNumber && (
           <RosterDialog
@@ -1420,21 +1437,10 @@ function Companies({
       </div>
       <section className="company-search" aria-label="企業の検索と絞り込み">
         <div className="search-row">
-          <label className="search-field" htmlFor="company-search">
-            <span className="sr-only">企業名・業種・ブース番号で検索</span>
-            <span className="company-search-icon" aria-hidden="true">
-              <Icon name="search" size={20} />
-            </span>
-            <TextField
-              id="company-search"
-              type="search"
-              placeholder="企業名・業種・ブース番号で検索"
-              value={route.q}
-              onChange={(event) =>
-                onRouteChange({ q: event.target.value }, true)
-              }
-            />
-          </label>
+          <CompanySearchField
+            value={route.q}
+            onChange={(q) => onRouteChange({ q }, true)}
+          />
           <IndustryFilter
             options={industries}
             selected={route.industries}
@@ -1522,49 +1528,19 @@ function CompanyCard({
   onSave: () => Promise<void>;
   onSelect: () => void;
 }) {
-  const href = routeHref({ ...route, company: company.id });
   return (
-    <article className="company-card">
-      <div className="company-card-top">
-        <span className="session-badge">
-          {sessionLabel(company.session)}の部{" "}
-          {assigned && <span className="assignment-badge">指定</span>}
-        </span>
+    <CompanyCardView
+      company={company}
+      assigned={assigned}
+      favorite={
         <FavoriteButton company={company} saved={saved} onToggle={onSave} />
-      </div>
-      <div className="company-card-main">
-        <h2>
-          <span className="company-name-link">
-            <TextLink
-              href={href}
-              onClick={(event) => intercept(event, onSelect)}
-            >
-              {company.name}
-            </TextLink>
-          </span>
-        </h2>
-        <div className="industry-tags">
-          {company.industries.map((value) => (
-            <span key={value}>{value}</span>
-          ))}
-        </div>
-      </div>
-      <div className="company-card-bottom">
-        <span>
-          ブース <b>{company.booth}</b>
-        </span>
-        <TextLink
-          href={href}
-          icon={<Icon name="arrow" />}
-          iconPosition="end"
-          onClick={(event) => intercept(event, onSelect)}
-        >
-          詳細を見る
-        </TextLink>
-      </div>
-    </article>
+      }
+      href={routeHref({ ...route, company: company.id })}
+      onSelect={onSelect}
+    />
   );
 }
+
 function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty-state">

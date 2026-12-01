@@ -12,6 +12,7 @@ import {
   expectOfflineHome,
   expectOfflineMap,
   expectMissingOfflinePack,
+  expectPublicPreview,
   loginOfflineUser,
   readOfflineSnapshot,
   resetInterests,
@@ -270,6 +271,7 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
         exact: true,
       }),
     ).toBeEnabled();
+    await expectPublicPreview(page);
     await expect
       .poll(() => readOfflineSnapshot(page))
       .toEqual({ active: null, maps: [] });
@@ -309,6 +311,7 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
         exact: true,
       }),
     ).toBeVisible();
+    await expectPublicPreview(page);
     await expect
       .poll(() => readOfflineSnapshot(page))
       .toEqual({ active: null, maps: [] });
@@ -364,7 +367,11 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
     await changeOfflineStorage(page, "drop-all");
     await page.goto("/search/?q=あおば&session=all");
     await expectMissingOfflinePack(page);
-    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("region", { name: "参加企業のプレビュー" })
+        .getByRole("searchbox"),
+    ).toHaveValue("");
   });
 
   test("a native offline tab drops the previous account's private UI when another tab signs in", async ({

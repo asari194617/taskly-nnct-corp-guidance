@@ -1,5 +1,6 @@
 import { requireValue } from "../tests/required";
 import { test, expect } from "./fixtures";
+import { expectPublicPreview } from "./offline-fixtures";
 import type { APIRequestContext, Page } from "@playwright/test";
 import type {
   HomeTask,
@@ -685,6 +686,7 @@ test("Revocation during a linked write creates neither record and reauthenticati
         exact: true,
       }),
     ).toBeVisible();
+    await expectPublicPreview(page);
     const states = await canonical(request, fixture);
     expect(states["visit-survey-1"]).toBe(false);
     expect(states["assigned-visit-1"]).toBe(false);

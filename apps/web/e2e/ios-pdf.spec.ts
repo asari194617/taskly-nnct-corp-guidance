@@ -1,6 +1,7 @@
 import { test, expect } from "./fixtures";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { captureCurrentPDF, returnToApplication } from "./pdf-navigation";
+import { expectPublicPreview } from "./offline-fixtures";
 
 const API = "http://127.0.0.1:3371";
 const ISSUER = "http://127.0.0.1:3372";
@@ -176,14 +177,15 @@ for (const scenario of scenarios) {
                 .__blockedPDFPopups,
           ),
         ).toBe(0);
-        if (failure === 401)
+        if (failure === 401) {
           await expect(
             page.getByRole("button", {
               name: "学校のメールアドレスでログイン",
               exact: true,
             }),
           ).toBeVisible();
-        else
+          await expectPublicPreview(page);
+        } else
           await expect(
             page.getByText("資料を開けませんでした。もう一度お試しください。", {
               exact: true,

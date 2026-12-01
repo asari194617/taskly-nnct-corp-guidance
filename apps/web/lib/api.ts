@@ -9,6 +9,16 @@ export class APIError extends Error {
     super(message);
   }
 }
+export async function guidancePreview(signal?: AbortSignal) {
+  const response = await fetch(`${API_URL}/api/preview`, {
+    credentials: "omit",
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok)
+    throw new APIError(response.status, "プレビューを取得できませんでした。");
+  return response.json() as Promise<import("./types").GuidancePreview>;
+}
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,

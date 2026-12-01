@@ -222,6 +222,17 @@ beforeEach(() => {
           name: userName,
         },
       });
+    if (path === "/api/preview")
+      return json({
+        companies: [
+          {
+            name: "公開サンプル企業",
+            session: "AM",
+            booth: 1,
+            industries: ["製造業"],
+          },
+        ],
+      });
     if (path === "/api/guidance") return json(dataset);
     if (path === "/api/home")
       return json({
@@ -352,20 +363,13 @@ describe("authentication and private content", () => {
         "参加企業を調べて、指定ブースや当日の見学予定を確認できます。",
       ),
     ).toBeVisible();
-    const introduction = screen.getByRole("region", {
-      name: "ログインするとできること",
+    const preview = await screen.findByRole("region", {
+      name: "参加企業のプレビュー",
     });
     expect(
-      within(introduction)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual([
-      "企業を探して保存",
-      "指定ブースと見学予定",
-      "会場マップで位置を確認",
-      "見学・アンケートの記録",
-    ]);
-    expect(within(introduction).getByRole("list")).toBeVisible();
+      within(preview).getByText("参加企業の一部を表示しています"),
+    ).toBeVisible();
+    await within(preview).findByRole("heading", { name: "公開サンプル企業" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     const brand = screen.getByRole("link", {
       name: "Taskly 企業ガイダンス ホーム",
@@ -383,7 +387,9 @@ describe("authentication and private content", () => {
       screen.queryByRole("region", { name: "ガイドツアー" }),
     ).not.toBeInTheDocument();
     expect(window.localStorage.getItem(firstVisitTourKey)).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/api/me", "/api/preview"]);
   });
   it("keeps an unauthenticated retry a normal sign-in state after a connection error", async () => {
     failures.set("/api/me", 503);
@@ -396,13 +402,14 @@ describe("authentication and private content", () => {
     await screen.findByRole("button", {
       name: "学校のメールアドレスでログイン",
     });
+    await screen.findByRole("heading", { name: "公開サンプル企業" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(
       screen.queryByText(dataset.companies[0].name),
     ).not.toBeInTheDocument();
     expect(
       fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname),
-    ).toEqual(["/api/me", "/api/me"]);
+    ).toEqual(["/api/me", "/api/me", "/api/preview"]);
   });
   it("still explains expiration when a previously verified session is rejected", async () => {
     await ready();
@@ -906,7 +913,10 @@ describe("shareable routes and venue navigation", () => {
     expect(
       screen.queryByRole("heading", { name: "ホーム" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    for (const company of dataset.companies)
+      expect(
+        screen.queryByRole("heading", { name: company.name }),
+      ).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("keeps refreshed Home tasks for the new roster when an old poll finishes late", async () => {
@@ -2318,7 +2328,10 @@ describe("optimistic interest changes", () => {
       expect(screen.getByRole("alert")).not.toHaveTextContent(
         "情報を取得できませんでした",
       );
-      expect(screen.queryByRole("article")).not.toBeInTheDocument();
+      for (const company of dataset.companies)
+        expect(
+          screen.queryByRole("heading", { name: company.name }),
+        ).not.toBeInTheDocument();
     },
   );
 });
@@ -2510,7 +2523,11 @@ describe("retained interest cards", () => {
     await screen.findByRole("button", {
       name: "学校のメールアドレスでログイン",
     });
-    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "公開サンプル企業" });
+    for (const company of dataset.companies)
+      expect(
+        screen.queryByRole("heading", { name: company.name }),
+      ).not.toBeInTheDocument();
     userSub = "different-user";
     userName = "別の検証ユーザー";
     saved = new Set();
@@ -2566,7 +2583,10 @@ describe("retained interest cards", () => {
       expect(
         screen.getByRole("button", { name: "学校のメールアドレスでログイン" }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("article")).not.toBeInTheDocument();
+      for (const company of dataset.companies)
+        expect(
+          screen.queryByRole("heading", { name: company.name }),
+        ).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     },
   );
