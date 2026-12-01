@@ -32,6 +32,7 @@ import IncrementalCompanyList from "./incremental-company-list";
 import IndustryChips from "./industry-chips";
 import HomeDashboard from "./home-dashboard";
 import FirstVisitTour from "./first-visit-tour";
+import GuestIntroduction from "./guest-introduction";
 import { useDocumentNavigation } from "./use-document-navigation";
 import { useEventTime } from "./use-event-time";
 import { formatScheduleTime, type EventTimeState } from "../lib/event-time";
@@ -596,7 +597,12 @@ export default function GuidanceApp({
         cause instanceof APIError &&
         (cause.status === 401 || cause.status === 403)
       ) {
+        const initialGuest =
+          cause.status === 401 &&
+          !attemptedIdentity &&
+          !verifiedIdentity.current;
         expireSession();
+        if (initialGuest) setError("");
         return;
       }
       if (transportFailure(cause) && fallbackAllowed) {
@@ -949,11 +955,7 @@ export default function GuidanceApp({
         )}
         {!ready ? (
           <main id="main" className="welcome-main">
-            <section
-              className="welcome-content"
-              aria-labelledby="welcome-title"
-            >
-              <h1 id="welcome-title">企業ガイダンス</h1>
+            <GuestIntroduction>
               <div className="welcome-action">
                 {status === "loading" ? (
                   <div className="loading-line" role="status">
@@ -989,7 +991,7 @@ export default function GuidanceApp({
                   </>
                 )}
               </div>
-            </section>
+            </GuestIntroduction>
           </main>
         ) : (
           <>

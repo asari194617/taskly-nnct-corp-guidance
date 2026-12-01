@@ -1,0 +1,102 @@
+.welcome-main {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(32px, 8vh, 80px) var(--spacing-relative-spacing-lv10);
+}
+.welcome-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--spacing-relative-spacing-lv20);
+}
+.welcome-overview {
+  padding-top: var(--spacing-relative-spacing-lv12);
+}
+.welcome-audience {
+  color: var(--color-text-accent-primary);
+  font-size: 0.875rem;
+  font-weight: bold;
+  margin-bottom: var(--spacing-relative-spacing-lv6);
+}
+.welcome-overview h1 {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  line-height: 1.4;
+}
+.welcome-description {
+  max-width: 22em;
+  margin-top: var(--spacing-relative-spacing-lv8);
+  color: var(--color-text-medium-emphasis);
+  line-height: 1.8;
+}
+.welcome-action {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-relative-spacing-lv8);
+  margin-top: var(--spacing-relative-spacing-lv12);
+}
+.welcome-action > .spui-Button {
+  width: 100%;
+  max-width: 320px;
+}
+.welcome-features {
+  padding: var(--spacing-relative-spacing-lv12);
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-low-emphasis);
+  border-radius: 12px;
+}
+.welcome-features h2 {
+  font-size: 1rem;
+  margin-bottom: var(--spacing-relative-spacing-lv10);
+}
+.welcome-features ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--spacing-relative-spacing-lv10);
+}
+.welcome-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-relative-spacing-lv6);
+}
+.welcome-feature-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-accent-primary);
+  background: var(--color-surface-secondary);
+  border-radius: 12px;
+}
+.welcome-features h3 {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.welcome-features li p {
+  margin-top: var(--spacing-relative-spacing-lv2);
+  color: var(--color-text-medium-emphasis);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+@media (max-width: 767px) {
+  .welcome-main {
+    padding: var(--spacing-relative-spacing-lv12)
+      var(--spacing-relative-spacing-lv8);
+  }
+  .welcome-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-relative-spacing-lv12);
+  }
+  .welcome-overview {
+    padding-top: 0;
+  }
+  .welcome-features {
+    padding: var(--spacing-relative-spacing-lv8);
+  }
+  .welcome-action > .spui-Button {
+    max-width: none;
+  }
+}
