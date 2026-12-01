@@ -568,7 +568,10 @@ test("a visitor without a session can open and reload the sign-in page without a
     expect((await identity).status()).toBe(401);
     const action = page.locator(".welcome-action");
     await expect(
-      action.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+      action.getByRole("button", {
+        name: "学校のメールアドレスでログイン",
+        exact: true,
+      }),
     ).toBeEnabled();
     await expect(action.getByRole("alert")).toHaveCount(0);
     await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);

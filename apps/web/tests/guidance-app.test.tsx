@@ -393,7 +393,9 @@ describe("authentication and private content", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "もう一度接続する" }),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(
       screen.queryByText(dataset.companies[0].name),
