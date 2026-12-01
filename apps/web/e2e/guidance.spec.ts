@@ -576,7 +576,11 @@ test("a visitor without a session can open and reload the sign-in page without a
       }),
     ).toBeEnabled();
     await expect(action.getByRole("alert")).toHaveCount(0);
-    await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);
+    await expectPublicPreview(page);
+    await expect(page.locator(".home-task-row")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(
+      /検証ユーザー|@example\.test|架空ホール|検証専用データ/,
+    );
   }
 });
 
