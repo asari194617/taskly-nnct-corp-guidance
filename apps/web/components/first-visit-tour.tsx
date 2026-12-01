@@ -36,7 +36,7 @@ const steps: { target: View; title: string; description: string }[] = [
     target: "map",
     title: "会場マップ",
     description:
-      "ブースの位置を確認できます。地図上のピンから企業詳細を開けます。",
+      "ブースの位置を確認できます。地図上のブース番号から企業詳細を開けます。",
   },
   {
     target: "plan",
@@ -55,8 +55,13 @@ const progressId = "first-visit-tour-progress";
 const descriptionId = "first-visit-tour-description";
 const edge = 12;
 const gap = 12;
-function placement(target: HTMLElement) {
-  const rect = target.getBoundingClientRect();
+export function tourPlacement(
+  target: HTMLElement,
+  rect: Pick<
+    DOMRectReadOnly,
+    "left" | "right" | "top" | "bottom"
+  > = target.getBoundingClientRect(),
+) {
   const padding = target.closest(".mobile-navigation") ? 0 : 6;
   const width = document.documentElement.clientWidth || window.innerWidth;
   const height = window.innerHeight;
@@ -89,23 +94,34 @@ function placement(target: HTMLElement) {
 
 export default function FirstVisitTour({
   returnFocusRef,
+  onVisibilityChange,
 }: {
   returnFocusRef: RefObject<HTMLElement | null>;
+  onVisibilityChange?: (visible: boolean) => void;
 }) {
   const [visible, setVisible] = useState(false);
+  const initialized = useRef(false);
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
     try {
-      if (localStorage.getItem(firstVisitTourKey) === "1") return;
+      if (localStorage.getItem(firstVisitTourKey) === "1") {
+        onVisibilityChange?.(false);
+        return;
+      }
       localStorage.setItem(firstVisitTourKey, "1");
+      onVisibilityChange?.(true);
       setVisible(true);
     } catch {
       // Only open automatically if the browser can remember the visit.
+      onVisibilityChange?.(false);
     }
-  }, []);
+  }, [onVisibilityChange]);
   const dismiss = useCallback(() => {
     setVisible(false);
+    onVisibilityChange?.(false);
     returnFocusRef.current?.focus({ preventScroll: true });
-  }, [returnFocusRef]);
+  }, [returnFocusRef, onVisibilityChange]);
 
   return visible && <Tour onDismiss={dismiss} />;
 }
@@ -115,9 +131,9 @@ function Tour({ onDismiss }: { onDismiss: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const activeTarget = useRef<HTMLElement | null>(null);
   const [index, setIndex] = useState(0);
-  const [position, setPosition] = useState<ReturnType<typeof placement> | null>(
-    null,
-  );
+  const [position, setPosition] = useState<ReturnType<
+    typeof tourPlacement
+  > | null>(null);
   const step = steps[index];
   const isLast = index === steps.length - 1;
 
@@ -162,7 +178,7 @@ function Tour({ onDismiss }: { onDismiss: () => void }) {
       }
 
       if (target) {
-        setPosition(placement(target));
+        setPosition(tourPlacement(target));
       } else {
         setPosition(null);
         if (!initialized || previous)
@@ -220,17 +236,7 @@ function Tour({ onDismiss }: { onDismiss: () => void }) {
       style={position?.style}
       data-side={position?.side}
     >
-      <div className="tour-backdrop" aria-hidden="true">
-        {position && (
-          <>
-            <div className="tour-shade tour-shade-top" />
-            <div className="tour-shade tour-shade-left" />
-            <div className="tour-shade tour-shade-right" />
-            <div className="tour-shade tour-shade-bottom" />
-            <div className="tour-highlight" />
-          </>
-        )}
-      </div>
+      <TourBackdrop highlighted={Boolean(position)} />
       <div className="tour-callout">
         <section className="tour-content" ref={panel} aria-label="ガイドツアー">
           <div className="tour-header">
@@ -268,6 +274,22 @@ function Tour({ onDismiss }: { onDismiss: () => void }) {
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+export function TourBackdrop({ highlighted }: { highlighted: boolean }) {
+  return (
+    <div className="tour-backdrop" aria-hidden="true">
+      {highlighted && (
+        <>
+          <div className="tour-shade tour-shade-top" />
+          <div className="tour-shade tour-shade-left" />
+          <div className="tour-shade tour-shade-right" />
+          <div className="tour-shade tour-shade-bottom" />
+          <div className="tour-highlight" />
+        </>
+      )}
     </div>
   );
 }

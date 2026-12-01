@@ -254,6 +254,7 @@ export default function GuidanceApp({
   const bookmarkRequests = useRef(new Set<string>());
   const mapReturnFocus = useRef<HTMLElement | null>(null);
   const mainContent = useRef<HTMLElement>(null);
+  const [firstVisitTourActive, setFirstVisitTourActive] = useState(true);
   const mapInteraction = useRef<"pointer" | "keyboard">("keyboard");
   const panelKeyboardFocus = useRef(true);
   const returnMapFocus = useCallback(() => {
@@ -1074,6 +1075,9 @@ export default function GuidanceApp({
                   search={route.q}
                   industries={route.industries}
                   mode="fullscreen"
+                  boothTourEnabled={
+                    !settingNumber && !selected && !firstVisitTourActive
+                  }
                   detailPanelOpen={Boolean(selected && !settingNumber)}
                   detailPanel={
                     selected && !settingNumber ? (
@@ -1193,7 +1197,10 @@ export default function GuidanceApp({
           />
         )}
         {ready && !settingNumber && !selected && (
-          <FirstVisitTour returnFocusRef={mainContent} />
+          <FirstVisitTour
+            returnFocusRef={mainContent}
+            onVisibilityChange={setFirstVisitTourActive}
+          />
         )}
       </FavoritePendingProvider>
     </OfflineProvider>

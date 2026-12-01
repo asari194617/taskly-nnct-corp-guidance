@@ -5,11 +5,13 @@ import { resolve } from "node:path";
 export const test = base.extend<{
   browserCoverage: undefined;
   firstVisitTour: boolean;
+  mapBoothTour: boolean;
 }>({
   firstVisitTour: [false, { option: true }],
-  storageState: async ({ baseURL, firstVisitTour }, use) => {
+  mapBoothTour: [false, { option: true }],
+  storageState: async ({ baseURL, firstVisitTour, mapBoothTour }, use) => {
     await use(
-      firstVisitTour || !baseURL
+      !baseURL
         ? undefined
         : {
             cookies: [],
@@ -17,7 +19,12 @@ export const test = base.extend<{
               {
                 origin: new URL(baseURL).origin,
                 localStorage: [
-                  { name: "guidance-first-visit-tour-v2", value: "1" },
+                  ...(!firstVisitTour
+                    ? [{ name: "guidance-first-visit-tour-v2", value: "1" }]
+                    : []),
+                  ...(!mapBoothTour
+                    ? [{ name: "guidance-map-booth-tour-v1", value: "1" }]
+                    : []),
                 ],
               },
             ],
