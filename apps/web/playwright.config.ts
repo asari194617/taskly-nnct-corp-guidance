@@ -25,7 +25,7 @@ export default defineConfig({
     },
     {
       name: "map-webkit",
-      testMatch: /map-initial-position\.spec\.ts$/,
+      testMatch: /map-(?:initial-position|booth-tour)\.spec\.ts$/,
       use: { ...devices["Desktop Safari"], browserName: "webkit" },
     },
   ],

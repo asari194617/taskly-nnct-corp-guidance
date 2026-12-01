@@ -25,6 +25,7 @@ import { useOffline } from "./offline-context";
 import { readOfflineMap, saveOfflineMap } from "../lib/offline-store";
 import "./venue-map.css";
 import IndustryChips from "./industry-chips";
+import MapBoothTour from "./map-booth-tour";
 import { javascriptGeometry, loadMapGeometry } from "../lib/map-geometry";
 
 type Booth = {
@@ -53,6 +54,7 @@ type Props = {
   industries?: string[];
   mode?: "fullscreen" | "embedded";
   detailPanelOpen?: boolean;
+  boothTourEnabled?: boolean;
   detailPanel?: ReactNode;
   onlySaved?: boolean;
   onlyAssigned?: boolean;
@@ -84,6 +86,7 @@ export default function VenueMap({
   industries: chosenIndustries,
   mode = "fullscreen",
   detailPanelOpen = false,
+  boothTourEnabled = false,
   detailPanel,
   onlySaved,
   onlyAssigned,
@@ -1320,6 +1323,17 @@ export default function VenueMap({
         </div>
       )}
       {!embedded && detailPanel}
+      {current &&
+        keyboardBooths.length > 0 &&
+        !embedded &&
+        boothTourEnabled &&
+        !panelOpen &&
+        !loading &&
+        !error &&
+        url &&
+        imageSize &&
+        imageSize.width > 0 &&
+        imageSize.height > 0 && <MapBoothTour viewportRef={viewport} />}
       <p id={`${componentId}-keyboard-help`} className="sr-only">
         矢印キーで移動、プラス・マイナスキーで拡大縮小、0キーで全体表示。ブースでは左右キーで移動し、Enterキーで詳細を開けます。ドラッグで移動、2本指で拡大縮小できます。
       </p>
