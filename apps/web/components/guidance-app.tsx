@@ -360,14 +360,22 @@ export default function GuidanceApp({
     },
     [resetBookmarks],
   );
-  const expireSession = useCallback(() => {
-    authGeneration.current++;
-    clearDisplay();
-    void clearOfflinePack().then(announceOfflineReset);
-    setError("ログインの有効期限が切れました。もう一度ログインしてください。");
-    setOffline(!navigator.onLine);
-    setStatus("signed-out");
-  }, [clearDisplay]);
+  const endSession = useCallback(
+    (reason: "guest" | "expired") => {
+      authGeneration.current++;
+      clearDisplay();
+      void clearOfflinePack().then(announceOfflineReset);
+      setError(
+        reason === "expired"
+          ? "ログインの有効期限が切れました。もう一度ログインしてください。"
+          : "",
+      );
+      setOffline(!navigator.onLine);
+      setStatus("signed-out");
+    },
+    [clearDisplay],
+  );
+  const expireSession = useCallback(() => endSession("expired"), [endSession]);
   const markOffline = useCallback(() => {
     setOffline(true);
     setSettingNumber(false);
@@ -601,8 +609,7 @@ export default function GuidanceApp({
           cause.status === 401 &&
           !attemptedIdentity &&
           !verifiedIdentity.current;
-        expireSession();
-        if (initialGuest) setError("");
+        endSession(initialGuest ? "guest" : "expired");
         return;
       }
       if (transportFailure(cause) && fallbackAllowed) {
@@ -627,7 +634,7 @@ export default function GuidanceApp({
   }, [
     activatePack,
     clearDisplay,
-    expireSession,
+    endSession,
     finishPendingLogout,
     markOffline,
     prepareMaps,
