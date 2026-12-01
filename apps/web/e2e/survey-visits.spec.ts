@@ -132,7 +132,10 @@ async function login(
 ) {
   await page.goto("/");
   await page
-    .getByRole("button", { name: "Tasklyでログイン", exact: true })
+    .getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("heading", { name: "検証用ログイン" }),
@@ -677,7 +680,10 @@ test("Revocation during a linked write creates neither record and reauthenticati
     gate.release();
     expect((await response).status()).toBe(401);
     await expect(
-      page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+      page.getByRole("button", {
+        name: "学校のメールアドレスでログイン",
+        exact: true,
+      }),
     ).toBeVisible();
     const states = await canonical(request, fixture);
     expect(states["visit-survey-1"]).toBe(false);

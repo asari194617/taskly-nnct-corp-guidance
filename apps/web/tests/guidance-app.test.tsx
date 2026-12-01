@@ -343,7 +343,9 @@ describe("authentication and private content", () => {
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
       "ログイン状態を確認しています",
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.getByText("長岡高専の学生向け")).toBeVisible();
     expect(
       screen.getByText(
@@ -404,7 +406,9 @@ describe("authentication and private content", () => {
     await ready();
     failures.set("/api/me", 401);
     fireEvent(window, new Event("online"));
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.getByRole("alert")).toHaveTextContent(
       "ログインの有効期限が切れました",
     );
@@ -451,7 +455,7 @@ describe("authentication and private content", () => {
       screen.queryByText(dataset.companies[0].name),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Tasklyでログイン" }),
+      screen.getByRole("button", { name: "学校のメールアドレスでログイン" }),
     ).toBeInTheDocument();
     expect(localStorage.getItem("guidance-offline-logout")).toBe("1");
     expect(fetchMock).toHaveBeenCalledWith(
@@ -581,7 +585,7 @@ describe("account menu", () => {
       screen.queryByRole("button", { name: "ユーザーメニュー" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Tasklyでログイン" }),
+      screen.getByRole("button", { name: "学校のメールアドレスでログイン" }),
     ).toBeDisabled();
     expect(
       screen.queryByText(dataset.companies[0].name),
@@ -589,7 +593,9 @@ describe("account menu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     await act(async () => finish());
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(
       screen.queryByText(dataset.companies[0].name),
     ).not.toBeInTheDocument();
@@ -786,7 +792,9 @@ describe("Ec4 first-visit preferences", () => {
         name: "保存する",
       }),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
       screen.queryByText(dataset.companies[0].name),
@@ -883,14 +891,16 @@ describe("shareable routes and venue navigation", () => {
       dataset.companies.length,
     );
     expect(
-      screen.queryByRole("button", { name: "Tasklyでログイン" }),
+      screen.queryByRole("button", { name: "学校のメールアドレスでログイン" }),
     ).not.toBeInTheDocument();
   });
   it("expires the guidance session when Home discovers a revoked login", async () => {
     window.history.replaceState(null, "", "/");
     failures.set("/api/home", 401);
     render(<GuidanceApp />);
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(
       screen.queryByRole("heading", { name: "ホーム" }),
     ).not.toBeInTheDocument();
@@ -1511,7 +1521,9 @@ describe("shareable routes and venue navigation", () => {
         { selector: "summary" },
       ),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText(first.name)).not.toBeInTheDocument();
   });
@@ -1772,14 +1784,16 @@ describe("guide PDF access", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "テストガイド原本" }));
     await accountAction("ログアウト");
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(requestSignal?.aborted).toBe(true);
     await act(async () =>
       finish(json({ url: signedGuide, expires_at: "2030-01-01T00:05:00Z" })),
     );
     expect(documentNavigation.assign).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "Tasklyでログイン" }),
+      screen.getByRole("button", { name: "学校のメールアドレスでログイン" }),
     ).toBeInTheDocument();
   });
   it("clears private information if signed URL issuance discovers an expired login", async () => {
@@ -1789,7 +1803,9 @@ describe("guide PDF access", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "テストガイド原本" }),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(documentNavigation.assign).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("heading", { name: "配布資料の案内" }),
@@ -2065,7 +2081,9 @@ describe("company filtering and persistent bookmarks", () => {
         name: /気になるに追加/,
       }),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.getByRole("alert")).toHaveTextContent("ログインの有効期限");
     expect(
       screen.queryByText(dataset.companies[0].name),
@@ -2290,7 +2308,9 @@ describe("optimistic interest changes", () => {
           }),
         );
       await act(async () => writes.finish(second.id, 401));
-      await screen.findByRole("button", { name: "Tasklyでログイン" });
+      await screen.findByRole("button", {
+        name: "学校のメールアドレスでログイン",
+      });
       await act(async () => writes.finish(first.id, status));
       expect(screen.getByRole("alert")).toHaveTextContent("ログインの有効期限");
       expect(screen.getByRole("alert")).not.toHaveTextContent(
@@ -2485,7 +2505,9 @@ describe("retained interest cards", () => {
     );
     expect(card(company.name)).toBeInTheDocument();
     await accountAction("ログアウト");
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     userSub = "different-user";
     userName = "別の検証ユーザー";
@@ -2535,10 +2557,12 @@ describe("retained interest cards", () => {
         }),
       );
       await accountAction("ログアウト");
-      await screen.findByRole("button", { name: "Tasklyでログイン" });
+      await screen.findByRole("button", {
+        name: "学校のメールアドレスでログイン",
+      });
       await act(async () => finish());
       expect(
-        screen.getByRole("button", { name: "Tasklyでログイン" }),
+        screen.getByRole("button", { name: "学校のメールアドレスでログイン" }),
       ).toBeInTheDocument();
       expect(screen.queryByRole("article")).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();

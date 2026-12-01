@@ -18,7 +18,10 @@ const scenarios = [
 async function login(page: Page, subject: string, path: string) {
   await page.goto(path);
   await page
-    .getByRole("button", { name: "Tasklyでログイン", exact: true })
+    .getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("heading", { name: "検証用ログイン" }),
@@ -175,7 +178,10 @@ for (const scenario of scenarios) {
         ).toBe(0);
         if (failure === 401)
           await expect(
-            page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+            page.getByRole("button", {
+              name: "学校のメールアドレスでログイン",
+              exact: true,
+            }),
           ).toBeVisible();
         else
           await expect(

@@ -988,7 +988,7 @@ export default function GuidanceApp({
                           window.location.href = `${API_URL}/auth/start`;
                         }}
                       >
-                        Tasklyでログイン
+                        学校のメールアドレスでログイン
                       </Button>
                     ) : (
                       <Button size="large" onClick={() => void load()}>
