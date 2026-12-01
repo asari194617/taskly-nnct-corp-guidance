@@ -108,7 +108,9 @@ async function login(
   setup = true,
 ) {
   await page.goto(path);
-  await page.getByRole("button", { name: "Tasklyでログイン" }).click();
+  await page
+    .getByRole("button", { name: "学校のメールアドレスでログイン" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "検証用ログイン" }),
   ).toBeVisible();
@@ -425,7 +427,7 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
 }, info) => {
   await page.goto("/index.html?view=map&focus=AM-1#booth");
   await expect(
-    page.getByRole("button", { name: "Tasklyでログイン" }),
+    page.getByRole("button", { name: "学校のメールアドレスでログイン" }),
   ).toBeVisible();
   await expect(page.locator(".welcome-action").getByRole("alert")).toHaveCount(
     0,
@@ -449,7 +451,10 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(
-        page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+        page.getByRole("button", {
+          name: "学校のメールアドレスでログイン",
+          exact: true,
+        }),
       ).toBeInViewport({ ratio: 1 });
       expect(
         await page.locator("body").evaluate((body) => body.scrollWidth),
@@ -563,7 +568,10 @@ test("a visitor without a session can open and reload the sign-in page without a
     expect((await identity).status()).toBe(401);
     const action = page.locator(".welcome-action");
     await expect(
-      action.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+      action.getByRole("button", {
+        name: "学校のメールアドレスでログイン",
+        exact: true,
+      }),
     ).toBeEnabled();
     await expect(action.getByRole("alert")).toHaveCount(0);
     await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);
@@ -1570,7 +1578,7 @@ test("Private R2 presigned PDFs work without cookies and expire independently of
   );
   await accountAction(page, "ログアウト");
   await expect(
-    page.getByRole("button", { name: "Tasklyでログイン" }),
+    page.getByRole("button", { name: "学校のメールアドレスでログイン" }),
   ).toBeVisible();
   // R2 validates its signature, not the user's current session. Already-issued
   // links remain bearer capabilities until their bounded expiry; new issuance fails.
@@ -1665,7 +1673,7 @@ test("Identity outages fail closed, then revoked sessions offer reauthentication
     .click();
   expect((await revoked).status()).toBe(401);
   await expect(
-    page.getByRole("button", { name: "Tasklyでログイン" }),
+    page.getByRole("button", { name: "学校のメールアドレスでログイン" }),
   ).toBeVisible();
   await assertCompanyCount(page, 0);
   await expect(
@@ -2784,7 +2792,10 @@ test("A month-long session rotates short-lived access credentials and still revo
   );
   await accountAction(page, "ログアウト");
   await expect(
-    page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+    page.getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    }),
   ).toBeVisible();
   expect((await loggedOut).status()).toBe(204);
   expect((await page.request.get(`${API}/api/me`)).status()).toBe(401);
@@ -3028,7 +3039,10 @@ test("Logout and another account do not inherit retained interest cards", async 
   await expect(kept).toBeVisible();
   await accountAction(page, "ログアウト");
   await expect(
-    page.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+    page.getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(kept).toHaveCount(0);
   await login(page, "alice", "/favorites/");

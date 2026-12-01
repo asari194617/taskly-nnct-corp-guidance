@@ -9,7 +9,10 @@ const objectImage =
 async function login(page: Page) {
   await page.goto("/map/?session=AM");
   await page
-    .getByRole("button", { name: "Tasklyでログイン", exact: true })
+    .getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    })
     .click();
   await page.getByLabel("検証アカウント").selectOption("map");
   await page

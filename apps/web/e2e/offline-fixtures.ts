@@ -184,7 +184,10 @@ export async function loginOfflineUser(
 ) {
   await page.goto("/");
   await page
-    .getByRole("button", { name: "Tasklyでログイン", exact: true })
+    .getByRole("button", {
+      name: "学校のメールアドレスでログイン",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("heading", { name: "検証用ログイン" }),

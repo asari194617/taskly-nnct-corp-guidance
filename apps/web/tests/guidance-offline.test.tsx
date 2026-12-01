@@ -176,7 +176,9 @@ describe("offline application lifecycle", () => {
     failures.set("/api/guidance", new TypeError("network disconnected"));
     failures.set("/api/bookmarks", 401);
     render(<GuidanceApp />);
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(
       screen.queryByText(dataset.companies[0].name),
     ).not.toBeInTheDocument();
@@ -422,7 +424,9 @@ describe("offline application lifecycle", () => {
     await userEvent.click(
       within(menu).getByRole("menuitem", { name: "ログアウト" }),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(await readOfflineLogoutIntent()).toBe(true);
     expect(await restoreOfflinePack()).toBeNull();
     view.unmount();
@@ -430,7 +434,9 @@ describe("offline application lifecycle", () => {
       String(url).endsWith("/api/me"),
     ).length;
     render(<GuidanceApp />);
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     expect(
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/me")),
     ).toHaveLength(before);
@@ -481,7 +487,9 @@ describe("offline application lifecycle", () => {
         }),
       ),
     );
-    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    await screen.findByRole("button", {
+      name: "学校のメールアドレスでログイン",
+    });
     await act(async () => finish(json({ user: identity })));
     expect(
       screen.queryByText(dataset.companies[0].name),
