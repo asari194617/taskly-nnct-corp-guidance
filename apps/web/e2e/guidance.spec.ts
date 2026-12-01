@@ -549,6 +549,27 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
   }
 });
 
+test("a visitor without a session can open and reload the sign-in page without an expiration warning", async ({
+  page,
+}) => {
+  for (const reload of [false, true]) {
+    const identity = page.waitForResponse(
+      (response) =>
+        response.url() === `${API}/api/me` &&
+        response.request().method() === "GET",
+    );
+    if (reload) await page.reload();
+    else await page.goto("/");
+    expect((await identity).status()).toBe(401);
+    const action = page.locator(".welcome-action");
+    await expect(
+      action.getByRole("button", { name: "Tasklyでログイン", exact: true }),
+    ).toBeEnabled();
+    await expect(action.getByRole("alert")).toHaveCount(0);
+    await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);
+  }
+});
+
 test("First Ec4 roster setup validates, personalizes, persists and can be changed", async ({
   page,
 }) => {
@@ -1647,6 +1668,9 @@ test("Identity outages fail closed, then revoked sessions offer reauthentication
     page.getByRole("button", { name: "Tasklyでログイン" }),
   ).toBeVisible();
   await assertCompanyCount(page, 0);
+  await expect(
+    page.locator(".welcome-action").getByRole("alert"),
+  ).toContainText("ログインの有効期限が切れました");
   await login(page, "outage");
   await assertCompanyCount(page, 4);
 });

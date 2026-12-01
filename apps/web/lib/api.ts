@@ -19,7 +19,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new APIError(
       response.status,
       response.status === 401
-        ? "ログインの有効期限が切れました。もう一度ログインしてください。"
+        ? "ログインが必要です。"
         : response.status === 422
           ? "名簿番号を確認してください。"
           : "情報を取得できませんでした。時間をおいて、もう一度お試しください。",

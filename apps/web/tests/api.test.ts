@@ -41,6 +41,16 @@ describe("authenticated API client", () => {
       await expect(api("/api/guidance")).rejects.toBeInstanceOf(APIError);
     },
   );
+  it("requests sign-in for an unauthorized identity without assuming a previous login", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("", { status: 401 })),
+    );
+    await expect(api("/api/me")).rejects.toMatchObject({
+      status: 401,
+      message: "ログインが必要です。",
+    });
+  });
   it("explains invalid roster numbers without pretending to save them", async () => {
     vi.stubGlobal(
       "fetch",

@@ -383,6 +383,23 @@ describe("authentication and private content", () => {
     expect(window.localStorage.getItem(firstVisitTourKey)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it("keeps an unauthenticated retry a normal sign-in state after a connection error", async () => {
+    failures.set("/api/me", 503);
+    render(<GuidanceApp />);
+    await screen.findByRole("button", { name: "もう一度接続する" });
+    failures.set("/api/me", 401);
+    await userEvent.click(
+      screen.getByRole("button", { name: "もう一度接続する" }),
+    );
+    await screen.findByRole("button", { name: "Tasklyでログイン" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(dataset.companies[0].name),
+    ).not.toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/api/me", "/api/me"]);
+  });
   it("still explains expiration when a previously verified session is rejected", async () => {
     await ready();
     failures.set("/api/me", 401);
