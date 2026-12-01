@@ -15,15 +15,16 @@ import (
 )
 
 type Server struct {
-	config     Config
-	store      Store
-	client     *http.Client
-	aead       cipher.AEAD
-	documents  *s3.PresignClient
-	homeBudget *homeRequestBudget
-	flowLimit  *flowLimiter
-	mcpLimit   *flowLimiter
-	mcpBudget  *homeRequestBudget
+	config       Config
+	store        Store
+	client       *http.Client
+	aead         cipher.AEAD
+	documents    *s3.PresignClient
+	homeBudget   *homeRequestBudget
+	flowLimit    *flowLimiter
+	mcpLimit     *flowLimiter
+	mcpBudget    *homeRequestBudget
+	previewLimit *flowLimiter
 }
 type authenticatedAccessTokenKey struct{}
 type User struct {
@@ -44,7 +45,7 @@ func New(c Config, store Store, client *http.Client) (*Server, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	return &Server{config: c, store: store, client: client, aead: aead, documents: newDocumentPresigner(c), homeBudget: &homeRequestBudget{}, flowLimit: newFlowLimiter(5, 60), mcpLimit: newFlowLimiter(5, 60), mcpBudget: &homeRequestBudget{}}, nil
+	return &Server{config: c, store: store, client: client, aead: aead, documents: newDocumentPresigner(c), homeBudget: &homeRequestBudget{}, flowLimit: newFlowLimiter(5, 60), mcpLimit: newFlowLimiter(5, 60), mcpBudget: &homeRequestBudget{}, previewLimit: newFlowLimiter(5, 60)}, nil
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -54,6 +55,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /auth/callback", s.callback)
 	mux.HandleFunc("POST /auth/logout", s.logout)
 	mux.HandleFunc("GET /api/me", s.protect(s.me))
+	mux.HandleFunc("GET /api/preview", s.preview)
 	mux.HandleFunc("GET /api/home", s.protect(s.home))
 	mux.HandleFunc("PUT /api/home/tasks/{key}", s.protect(s.setHomeTask))
 	mux.HandleFunc("GET /api/guidance", s.protect(s.guidance))

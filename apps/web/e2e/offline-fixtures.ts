@@ -332,6 +332,50 @@ export async function expectMissingOfflinePack(page: Page) {
   ).toHaveCount(0);
 }
 
+export async function expectPublicPreview(page: Page) {
+  const preview = page.getByRole("region", {
+    name: "参加企業のプレビュー",
+    exact: true,
+  });
+  await expect(preview.locator(".company-card h2")).toHaveText([
+    "架空あおばソフト",
+    "架空いろは機械",
+    "架空みらい建設",
+  ]);
+  await expect(page.locator(".company-card")).toHaveCount(3);
+  const visibleCompanyCount = (await page.evaluate(
+    () => matchMedia("(max-width: 767px)").matches,
+  ))
+    ? 1
+    : 3;
+  await expect(preview.locator(".company-card:visible")).toHaveCount(
+    visibleCompanyCount,
+  );
+  await expect(page.getByText(/^架空よつば研究・環境設備/)).toHaveCount(0);
+  await expect(
+    page.locator(
+      ".home-task-row,.assignment-visit,.assignment-badge,.venue-map",
+    ),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /を気になるから解除$/ }),
+  ).toHaveCount(0);
+  await expect(
+    preview.getByRole("button", { name: /を気になるに追加$/ }),
+  ).toHaveCount(visibleCompanyCount);
+  await expect(
+    preview.locator('.company-card button[aria-pressed="true"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "ユーザーメニュー", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(
+      'a[href^="https://forms.example.test/"],a[href*="/api/documents/"]',
+    ),
+  ).toHaveCount(0);
+}
+
 export async function expectOfflineMap(page: Page) {
   await page.goto("/map/?session=AM&focus=AM-1");
   const map = page.locator('.venue-map[data-mode="fullscreen"]');

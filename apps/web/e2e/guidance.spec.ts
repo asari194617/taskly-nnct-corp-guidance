@@ -2,7 +2,7 @@ import { requireValue } from "../tests/required";
 import { test, expect } from "./fixtures";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { largeFixture } from "../tests/fixtures";
-import { resetInterests } from "./offline-fixtures";
+import { expectPublicPreview, resetInterests } from "./offline-fixtures";
 import { captureCurrentPDF, returnToApplication } from "./pdf-navigation";
 
 const API = "http://127.0.0.1:3371";
@@ -436,20 +436,22 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
     page.getByText("長岡高専の学生向け", { exact: true }),
   ).toBeVisible();
   const introduction = page.getByRole("region", {
-    name: "ログインするとできること",
+    name: "参加企業のプレビュー",
     exact: true,
   });
-  await expect(introduction.getByRole("heading", { level: 3 })).toHaveText([
-    "企業を探して保存",
-    "指定ブースと見学予定",
-    "会場マップで位置を確認",
-    "見学・アンケートの記録",
-  ]);
-  await expect(page.locator(".company-card,.home-task-row")).toHaveCount(0);
+  await expect(introduction.locator(".company-card")).toHaveCount(3);
+  await expect(introduction).toContainText("参加企業の一部を表示しています");
+  await expect(page.locator(".home-task-row")).toHaveCount(0);
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      await page
+        .getByRole("button", {
+          name: "学校のメールアドレスでログイン",
+          exact: true,
+        })
+        .scrollIntoViewIfNeeded();
       await expect(
         page.getByRole("button", {
           name: "学校のメールアドレスでログイン",
@@ -1583,6 +1585,7 @@ test("Private R2 presigned PDFs work without cookies and expire independently of
   // R2 validates its signature, not the user's current session. Already-issued
   // links remain bearer capabilities until their bounded expiry; new issuance fails.
   expect((await loggedOut).status()).toBe(204);
+  await expectPublicPreview(page);
   expect((await request.get(signed.href)).status()).toBe(200);
   expect(
     (await page.request.get(`${API}/api/documents/guide/url`)).status(),
@@ -1649,6 +1652,8 @@ test("Identity outages fail closed, then revoked sessions offer reauthentication
     await expect(
       page.getByRole("button", { name: "もう一度接続する" }),
     ).toBeVisible();
+    // An identity-service outage keeps authentication unresolved. The public
+    // sample starts only after a confirmed signed-out response.
     await assertCompanyCount(page, 0);
   } finally {
     await request.post(`${ISSUER}/__test/outage?enabled=0`);
@@ -1675,7 +1680,7 @@ test("Identity outages fail closed, then revoked sessions offer reauthentication
   await expect(
     page.getByRole("button", { name: "学校のメールアドレスでログイン" }),
   ).toBeVisible();
-  await assertCompanyCount(page, 0);
+  await expectPublicPreview(page);
   await expect(
     page.locator(".welcome-action").getByRole("alert"),
   ).toContainText("ログインの有効期限が切れました");
@@ -2798,6 +2803,7 @@ test("A month-long session rotates short-lived access credentials and still revo
     }),
   ).toBeVisible();
   expect((await loggedOut).status()).toBe(204);
+  await expectPublicPreview(page);
   expect((await page.request.get(`${API}/api/me`)).status()).toBe(401);
   expect(
     (await page.context().cookies(API)).some(
@@ -3044,7 +3050,14 @@ test("Logout and another account do not inherit retained interest cards", async 
       exact: true,
     }),
   ).toBeVisible();
-  await expect(kept).toHaveCount(0);
+  await expectPublicPreview(page);
+  await expect(kept).toBeVisible();
+  await expect(
+    kept.getByRole("button", {
+      name: "架空いろは機械を気になるに追加",
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-pressed", "false");
   await login(page, "alice", "/favorites/");
   expect(
     (await (await page.request.get(`${API}/api/bookmarks`)).json()).company_ids,

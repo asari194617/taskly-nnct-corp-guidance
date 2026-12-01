@@ -2,101 +2,135 @@
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(32px, 8vh, 80px) var(--spacing-relative-spacing-lv10);
+  padding: var(--spacing-relative-spacing-lv12)
+    var(--spacing-relative-spacing-lv10)
+    calc(var(--app-bottom-nav-height) + var(--spacing-relative-spacing-lv12));
 }
 .welcome-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--spacing-relative-spacing-lv20);
-}
-.welcome-overview {
-  padding-top: var(--spacing-relative-spacing-lv12);
+  gap: var(--spacing-relative-spacing-lv12);
 }
 .welcome-audience {
   color: var(--color-text-accent-primary);
   font-size: 0.875rem;
   font-weight: bold;
-  margin-bottom: var(--spacing-relative-spacing-lv6);
+  margin-bottom: var(--spacing-relative-spacing-lv4);
 }
 .welcome-overview h1 {
   font-size: clamp(1.75rem, 3.5vw, 2.5rem);
   line-height: 1.4;
 }
 .welcome-description {
-  max-width: 22em;
-  margin-top: var(--spacing-relative-spacing-lv8);
+  margin-top: var(--spacing-relative-spacing-lv6);
   color: var(--color-text-medium-emphasis);
   line-height: 1.8;
 }
-.welcome-action {
+.welcome-preview {
+  position: relative;
+}
+.welcome-preview .view-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-relative-spacing-lv4);
+}
+.welcome-preview .view-heading > span {
+  font-size: 0.875rem;
+  color: var(--color-text-medium-emphasis);
+}
+.welcome-preview .company-search {
+  margin-bottom: var(--spacing-relative-spacing-lv10);
+}
+.welcome-preview .session-tabs {
+  margin-top: var(--spacing-relative-spacing-lv8);
+}
+.welcome-company-grid {
   display: grid;
-  justify-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-relative-spacing-lv8);
-  margin-top: var(--spacing-relative-spacing-lv12);
 }
-.welcome-action > .spui-Button {
-  width: 100%;
-  max-width: 320px;
+.welcome-preview-continuation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-relative-spacing-lv8);
+  height: 88px;
+  margin-top: 24px;
+  pointer-events: none;
 }
-.welcome-features {
-  padding: var(--spacing-relative-spacing-lv12);
+.welcome-preview .welcome-preview-continuation > span {
   background: var(--color-surface-primary);
   border: 1px solid var(--color-border-low-emphasis);
   border-radius: 12px;
 }
-.welcome-features h2 {
-  font-size: 1rem;
-  margin-bottom: var(--spacing-relative-spacing-lv10);
-}
-.welcome-features ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--spacing-relative-spacing-lv10);
-}
-.welcome-features li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-relative-spacing-lv6);
-}
-.welcome-feature-icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: var(--color-text-accent-primary);
-  background: var(--color-surface-secondary);
-  border-radius: 12px;
-}
-.welcome-features h3 {
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.welcome-features li p {
-  margin-top: var(--spacing-relative-spacing-lv2);
+.welcome-preview-status {
+  padding: var(--spacing-relative-spacing-lv12) 0;
   color: var(--color-text-medium-emphasis);
   font-size: 0.875rem;
-  line-height: 1.7;
+}
+.welcome-unlock {
+  position: relative;
+  padding: var(--spacing-relative-spacing-lv12)
+    var(--spacing-relative-spacing-lv8) 0;
+  text-align: center;
+  background: var(--color-background);
+}
+.welcome-unlock::before {
+  content: "";
+  position: absolute;
+  inset: -100px 0 auto;
+  height: 100px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--color-background));
+}
+.welcome-unlock > p {
+  margin-top: var(--spacing-relative-spacing-lv4);
+  color: var(--color-text-medium-emphasis);
+  font-size: 0.875rem;
+}
+.welcome-action {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-relative-spacing-lv8);
+  margin-top: var(--spacing-relative-spacing-lv8);
+}
+.welcome-action > .spui-Button {
+  width: 100%;
+  max-width: 360px;
+}
+.guest-login-dialog.spui-Dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.guest-login-dialog .spui-Dialog-buttonGroup > .spui-Button {
+  max-width: none;
 }
 @media (max-width: 767px) {
   .welcome-main {
-    padding: var(--spacing-relative-spacing-lv12)
-      var(--spacing-relative-spacing-lv8);
+    padding: var(--spacing-relative-spacing-lv10)
+      var(--spacing-relative-spacing-lv8)
+      calc(var(--app-bottom-nav-height) + var(--spacing-relative-spacing-lv12));
   }
   .welcome-content {
+    gap: var(--spacing-relative-spacing-lv10);
+  }
+  .welcome-company-grid,
+  .welcome-preview-continuation {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-relative-spacing-lv12);
   }
-  .welcome-overview {
-    padding-top: 0;
+  .welcome-company-grid > :nth-child(n + 2),
+  .welcome-preview-continuation > :nth-child(n + 2) {
+    display: none;
   }
-  .welcome-features {
-    padding: var(--spacing-relative-spacing-lv8);
+  .welcome-unlock {
+    padding-inline: 0;
   }
   .welcome-action > .spui-Button {
     max-width: none;
+  }
+  .guest-login-dialog.spui-Dialog {
+    width: calc(100% - 32px);
+    padding: var(--spacing-relative-spacing-lv10);
   }
 }

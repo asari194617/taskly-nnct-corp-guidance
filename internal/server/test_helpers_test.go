@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"sync"
 	"time"
 )
@@ -17,6 +18,8 @@ type fakeStore struct {
 	flows                                                                        map[string][]byte
 	sessions                                                                     map[string]fakeSession
 	dataset                                                                      json.RawMessage
+	previewCompanies                                                             []PreviewCompany
+	errorPreview                                                                 error
 	documents                                                                    map[string]Document
 	bookmarks                                                                    map[string]map[string]bool
 	preferences                                                                  map[string]int
@@ -115,6 +118,25 @@ func (f *fakeStore) RotateSession(_ context.Context, key string, rotate func([]b
 }
 func (f *fakeStore) Dataset(context.Context) (json.RawMessage, error) {
 	return f.dataset, f.errorDataset
+}
+func (f *fakeStore) PreviewCompanies(context.Context) ([]PreviewCompany, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	companies := append([]PreviewCompany{}, f.previewCompanies...)
+	sort.Slice(companies, func(i, j int) bool {
+		a, b := companies[i], companies[j]
+		if a.Session != b.Session {
+			return a.Session < b.Session
+		}
+		if a.Booth != b.Booth {
+			return a.Booth < b.Booth
+		}
+		return a.Name < b.Name
+	})
+	if len(companies) > previewCompanyLimit {
+		companies = companies[:previewCompanyLimit]
+	}
+	return companies, f.errorPreview
 }
 func (f *fakeStore) Document(_ context.Context, key string) (Document, error) {
 	if f.errorDocument != nil {

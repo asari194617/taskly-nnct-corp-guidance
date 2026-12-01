@@ -26,6 +26,7 @@ type Store interface {
 	Session(context.Context, string) ([]byte, time.Time, error)
 	DeleteSession(context.Context, string) error
 	Dataset(context.Context) (json.RawMessage, error)
+	PreviewCompanies(context.Context) ([]PreviewCompany, error)
 	Document(context.Context, string) (Document, error)
 	Cleanup(context.Context) error
 }
