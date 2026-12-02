@@ -6,10 +6,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("public offline shell registration", () => {
-  it("uses a root-scoped uncached worker and waits for readiness", async () => {
+  it("uses a root-scoped uncached worker", async () => {
     const register = vi.fn().mockResolvedValue({});
     vi.stubGlobal("navigator", {
-      serviceWorker: { register, ready: Promise.resolve({}) },
+      serviceWorker: { register, controller: {} },
     });
     expect(await registerOfflineShell()).toBe(true);
     expect(register).toHaveBeenCalledWith("/offline-worker.js", {
@@ -29,13 +29,32 @@ describe("public offline shell registration", () => {
     });
     expect(await registerOfflineShell()).toBe(false);
   });
+  it("requests that an active worker take control and waits for the controller", async () => {
+    const postMessage = vi.fn();
+    const workers = Object.assign(new EventTarget(), {
+      register: vi.fn().mockResolvedValue({}),
+      ready: Promise.resolve({ active: { postMessage } }),
+      controller: null as object | null,
+    });
+    vi.stubGlobal("navigator", { serviceWorker: workers });
+    const settled = vi.fn();
+    const readiness = registerOfflineShell().then(settled);
+    await vi.waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith("guidance:claim-client"),
+    );
+    expect(settled).not.toHaveBeenCalled();
+    workers.controller = {};
+    workers.dispatchEvent(new Event("controllerchange"));
+    await readiness;
+    expect(settled).toHaveBeenCalledWith(true);
+  });
   it("does not hang readiness on an incomplete first installation", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("navigator", {
-      serviceWorker: {
+      serviceWorker: Object.assign(new EventTarget(), {
         register: vi.fn().mockResolvedValue({}),
         ready: new Promise(() => {}),
-      },
+      }),
     });
     const ready = registerOfflineShell();
     await vi.advanceTimersByTimeAsync(20_000);

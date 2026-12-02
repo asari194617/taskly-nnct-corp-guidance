@@ -22,6 +22,10 @@ test("the loopback browser stack enforces the deployed CSP and hashes the final 
     ]) {
       await mkdir(join(root, page), { recursive: true });
       await writeFile(join(root, page, "index.html"), html);
+      await writeFile(
+        join(root, page, "index.txt"),
+        "synthetic static payload",
+      );
     }
     await mkdir(join(root, "_next/static"), { recursive: true });
     await writeFile(

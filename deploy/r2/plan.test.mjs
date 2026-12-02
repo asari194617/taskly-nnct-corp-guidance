@@ -211,6 +211,18 @@ test("assets precede HTML; index required; symlinks rejected", async () => {
         "<html><head></head></html>",
       );
     }
+    for (const route of [
+      "",
+      "search",
+      "favorites",
+      "schedule",
+      "documents",
+      "map",
+    ])
+      await writeFile(
+        join(root, route, "index.txt"),
+        "synthetic static payload",
+      );
     const keys = await prepare(root, "https://api.example.test");
     assert.equal(keys.at(-1), "offline-worker.js");
     assert.equal(metadata("offline-worker.js").CacheControl, "no-cache");

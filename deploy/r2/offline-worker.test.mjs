@@ -76,11 +76,12 @@ function harness(fetcher) {
     },
   };
   startOfflineWorker(scope, manifest);
-  function emit(name, request) {
+  function emit(name, request, data) {
     const waits = [];
     let response;
     listeners.get(name)({
       request,
+      data,
       waitUntil(promise) {
         waits.push(promise);
       },
@@ -146,6 +147,15 @@ test("installs an exact hash-checked public shell without cookies, then activate
     "unrelated-private-cache",
   ]);
   assert.equal("skipWaiting" in h.scope, false);
+});
+
+test("an active worker can claim a client missed during activation", async () => {
+  const h = harness();
+  await h.install();
+  await h.emit("message", undefined, "unrelated").done();
+  assert.equal(h.scope.claimed, undefined);
+  await h.emit("message", undefined, "guidance:claim-client").done();
+  assert.equal(h.scope.claimed, true);
 });
 
 test("failed installs never leave partial shells and verify status, opacity, and actual bytes", async () => {

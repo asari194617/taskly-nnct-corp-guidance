@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GuestIntroduction from "../components/guest-introduction";
-import GuidanceApp from "../components/guidance-app";
+import GuidanceTestApp from "./guidance-test-app";
 import { fixture } from "./fixtures";
 
 const publicCompany = {
@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 async function guest() {
-  const mounted = render(<GuidanceApp />);
+  const mounted = render(<GuidanceTestApp />);
   await screen.findByRole("heading", { name: publicCompany.name });
   return mounted;
 }
@@ -276,7 +276,7 @@ describe("guest login gate", () => {
       return json({}, 503);
     });
     localStorage.setItem("guidance-first-visit-tour", "1");
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("button", { name: "ユーザーメニュー" });
     expect(
       fetchMock.mock.calls.some(([url]) =>

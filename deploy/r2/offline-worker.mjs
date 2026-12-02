@@ -97,6 +97,10 @@ export function startOfflineWorker(scope, manifest) {
       })(),
     );
   });
+  scope.addEventListener("message", (event) => {
+    if (event.data === "guidance:claim-client")
+      event.waitUntil(scope.clients.claim());
+  });
   scope.addEventListener("fetch", (event) => {
     const request = event.request;
     const url = new URL(request.url);
@@ -109,7 +113,11 @@ export function startOfflineWorker(scope, manifest) {
       return;
     const route =
       request.mode === "navigate" ? routes.get(url.pathname) : undefined;
-    if (!route && (url.search || !assets.has(url.pathname))) return;
+    // Next includes the page query and its request marker when fetching an
+    // exported Flight file. The bytes are public and identical for all queries.
+    const routePayload = url.pathname.endsWith(".txt");
+    if (!route && (!assets.has(url.pathname) || (url.search && !routePayload)))
+      return;
     if (route) {
       // Only an allowlisted public HTML path is stored. Queries remain in the
       // address bar for the UI, but are never used as persistent cache keys.

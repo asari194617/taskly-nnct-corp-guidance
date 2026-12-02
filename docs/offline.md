@@ -6,7 +6,7 @@
 
 ## 保存境界
 
-- **公開の静的画面**: Service Worker `/offline-worker.js` が、ビルド時に列挙した6ページのHTML・`_next/static/` のJS/CSS/フォント/画像・TasklyロゴだけをCache Storageに保存します。`taskly-guidance-shell-v1-<revision>` にSHA-256で検証した全ファイルと取得時刻を保存します。クエリ付きのページ訪問は既知の画面パスへ対応させ、クエリ・企業名・検索語をCache Storageのキーに保存しません。API、認証、PDF、署名付きURL、他origin、任意パス、書き込み、Rangeリクエストには介入しません。
+- **公開の静的画面**: Service Worker `/offline-worker.js` が、ビルド時に列挙した6ページのHTMLとNext.jsの画面遷移用データ・`_next/static/` のJS/CSS/フォント/画像・TasklyロゴをCache Storageに保存します。`taskly-guidance-shell-v1-<revision>` にSHA-256で検証した全ファイルと取得時刻を保存します。クエリ付きのページ訪問と画面遷移は既知のパスへ対応させ、クエリ・企業名・検索語をCache Storageのキーに保存しません。API、認証、PDF、署名付きURL、他origin、任意パス、書き込み、Rangeリクエストには介入しません。
 - **個人用スナップショット**: `lib/offline-store.ts` が、オンラインで確認したアカウントと学科・学年・名簿番号の組み合わせに限定してIndexedDBへ保存します。型に沿って必要な値だけを再構築し、セッショントークン・OAuth情報・署名付きURLは保存しません。別アカウント、ログアウト、401、名簿変更時は破棄し、古い通信結果が保存を復活させない世代番号で制御します。
 - **会場マップ**: 取得した画像バイトをArrayBufferとMIME型で、同じアカウント・名簿・データ版・期限の範囲に限定して保存します。表示時だけBlobを復元します。署名URLの期限切れ後も取得済みの画像を参照でき、表示用の一時的なBlob URLは解放します。PDFのBlob表示は導入しません。
 
@@ -16,7 +16,7 @@
 
 ## 取得・更新・配備
 
-`npm --prefix apps/web run build` は静的出力後に `deploy/r2/offline-shell.mjs` で公開資産のマニフェストとService Workerを生成します。R2への配備時はCSPを入れた最終HTMLから再生成し、JS/CSS等 → HTML → Service Workerの順でアップロードします。`offline-worker.js` は `text/javascript; charset=utf-8` と `Cache-Control: no-cache`、ハッシュ付き `_next/static/` は1年間immutableです。登録時も `updateViaCache: none` を指定します。既存のR2 custom domainとURL rewriteを利用するため、新しいWorkerサービスや公開データ用バケットは不要です。
+`npm --prefix apps/web run build` は静的出力後に `deploy/r2/offline-shell.mjs` で公開資産のマニフェストとService Workerを生成します。R2への配備時はCSPを入れた最終HTMLから再生成し、JS/CSS・画面遷移用データ → HTML → Service Workerの順でアップロードします。`offline-worker.js` は `text/javascript; charset=utf-8` と `Cache-Control: no-cache`、ハッシュ付き `_next/static/` は1年間immutableです。登録時も `updateViaCache: none` を指定します。既存のR2 custom domainとURL rewriteを利用するため、新しいWorkerサービスや公開データ用バケットは不要です。
 
 HTMLの取得先とキャッシュキーは `/`・`/search/` などの正規ページURLを使い、それぞれの出力先 `index.html` の最終バイト列でSHA-256を検証します。公開環境で302転送される `/index.html` は先行取得しません。クエリや旧URLのオフライン訪問も同じ正規キーへ対応させ、ダウンロード時の `redirect: error` は維持します。E2E用の静的サーバーも同じ302転送を返して確認します。
 
@@ -28,7 +28,7 @@ CSPは既存のスクリプトSHAと `frame-src 'none'` / `object-src 'none'` �
 
 ## 検証とカバレッジ
 
-既存の必須CIジョブは全ての変更で実行されます。Web unit coverageには保存・認証境界・オフラインUIを含め、Service Workerは実際に配備する関数そのものをNodeで別途実行し、行・分岐・関数それぞれ80%以上を要求します。PRには「Service Worker の単体実行（行カバレッジ）」を表示し、LCOVをCI artifactに保存します。この数値はページJavaScriptのChromium E2Eカバレッジとは別です。ブラウザー結合テストでは実際のService WorkerとIndexedDBを使い、通信断からの再読み込み・直接ページ訪問・画像表示・書き込み抑止・期限切れ・認証変更・オンライン復帰を検証します。
+既存の必須CIジョブは全ての変更で実行されます。Web unit coverageには保存・認証境界・オフラインUIを含め、Service Workerは実際に配備する関数そのものをNodeで別途実行し、行・分岐・関数それぞれ80%以上を要求します。PRには「Service Worker の単体実行（行カバレッジ）」を表示し、LCOVをCI artifactに保存します。この数値はページJavaScriptのChromium E2Eカバレッジとは別です。ブラウザー結合テストでは実際のService WorkerとIndexedDBを使い、通信断からの画面遷移・履歴操作・再読み込み・直接ページ訪問・画像表示・書き込み抑止・期限切れ・認証変更・オンライン復帰を検証します。
 
 単独でシェルのテストとカバレッジを再現するには、Node 26.13.1で次を実行します。
 

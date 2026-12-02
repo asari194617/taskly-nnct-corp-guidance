@@ -68,6 +68,32 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
         "the actual object-store verifier has expired this signature",
       ).toBe(403);
       await context.setOffline(true);
+      const documentStart = await page.evaluate(() => performance.timeOrigin);
+      // Neither route has been opened yet. The worker must serve the actual
+      // App Router payload and keep the shared layout in the same document.
+      await page
+        .getByRole("navigation", { name: "メインナビゲーション" })
+        .getByRole("link", { name: "スケジュール", exact: true })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "スケジュール", level: 1 }),
+      ).toBeVisible();
+      await page
+        .getByRole("main")
+        .getByRole("link", { name: "配布資料の案内", exact: true })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "配布資料の案内", level: 1 }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(
+        page.getByRole("heading", { name: "スケジュール", level: 1 }),
+      ).toBeVisible();
+      await page.goBack();
+      await expectOfflineHome(page);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+        documentStart,
+      );
       await page.reload();
       await expectOfflineHome(page);
       await page.goto("/search/?q=あおば&session=all");

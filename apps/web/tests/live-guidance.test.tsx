@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import GuidanceApp from "../components/guidance-app";
+import GuidanceTestApp from "./guidance-test-app";
 import { fixture } from "./fixtures";
 
 const data = fixture();
@@ -54,7 +54,7 @@ beforeEach(() => {
 async function ready() {
   let mounted!: ReturnType<typeof render>;
   await act(async () => {
-    mounted = render(<GuidanceApp />);
+    mounted = render(<GuidanceTestApp />);
   });
   expect(
     screen.getByRole("button", { name: "ユーザーメニュー" }),

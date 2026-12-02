@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
 import {
   focusedMapRoute,
@@ -8,41 +8,34 @@ import {
   type RouteState,
   type View,
 } from "../lib/route-state";
-import VenueMap from "./venue-map";
 import HeaderActions from "./header-actions";
-import HomeDashboard from "./home-dashboard";
 import FirstVisitTour from "./first-visit-tour";
 import { GuidanceWelcome } from "./guest-introduction";
 import LoginDialog from "./login-dialog";
 import { useEventTime } from "./use-event-time";
 import OfflineAvailability from "./offline-availability";
 import { OfflineProvider } from "./offline-context";
-import { FavoritePendingProvider, MapCompanyPanel } from "./company-details";
+import { FavoritePendingProvider } from "./company-details";
+import { GuidanceContext } from "./guidance-context";
+import type { Company } from "../lib/types";
 import CompanyDialog from "./company-dialog";
-import CompanySearchView from "./company-search-view";
-import FavoritesView from "./favorites-view";
 import { Message } from "./guidance-feedback";
-import InformationView from "./information-view";
 import RosterDialog from "./roster-dialog";
-import ScheduleView from "./schedule-view";
 import { GuidanceBrand, GuidanceNavigation } from "./guidance-navigation";
 import { useGuidanceRoute } from "./use-guidance-route";
 import { useGuidanceSession } from "./use-guidance-session";
 
-export default function GuidanceApp({
-  initialView = "home",
-}: {
-  initialView?: View;
-}) {
+export default function GuidanceLayout({ children }: { children: ReactNode }) {
   const {
     route,
+    pageIsCurrent,
     getCurrentRoute,
     changeRoute,
     navigateToView,
     findCompanies,
     openCompany,
     closeCompany,
-  } = useGuidanceRoute(initialView);
+  } = useGuidanceRoute();
   const {
     user,
     data,
@@ -91,6 +84,13 @@ export default function GuidanceApp({
       )
       ?.focus({ preventScroll: true });
   }, []);
+  function selectMapCompany(company: Company) {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body)
+      mapReturnFocus.current = active;
+    panelKeyboardFocus.current = mapInteraction.current === "keyboard";
+    openCompany(company);
+  }
   function requireLogin(view: View = "search") {
     setLoginRoute({ ...getCurrentRoute(), view, company: "" });
   }
@@ -215,123 +215,37 @@ export default function GuidanceApp({
                 <TextButton onClick={closeCompany}>閉じる</TextButton>
               </div>
             )}
-            {route.view === "home" && (
-              <HomeDashboard
-                key={`${user.sub}:${preferences.department}:${preferences.grade}:${preferences.roster_number}:${data.event.date}`}
-                data={data}
-                preferences={preferences}
-                assignment={assignment}
-                savedIDs={saved}
-                route={effectiveRoute}
-                eventTime={eventTime}
-                onRouteChange={changeRoute}
-                onSelectCompany={openCompany}
-                onSaveCompany={toggleSave}
-                onConfigure={configureRoster}
-                onExpired={expireSession}
-              />
-            )}
-            {route.view === "search" && (
-              <CompanySearchView
-                data={data}
-                saved={saved}
-                assignedIDs={assignedIDs}
-                route={effectiveRoute}
-                onRouteChange={changeRoute}
-                onSave={toggleSave}
-                onSelect={openCompany}
-              />
-            )}
-            {route.view === "schedule" && (
-              <ScheduleView
-                data={data}
-                assignment={assignment}
-                route={route}
-                onSelect={openCompany}
-                onInformation={() => navigate("info")}
-                eventTime={eventTime}
-              />
-            )}
-            {route.view === "map" && (
-              <VenueMap
-                documents={data.documents}
-                companies={data.companies}
-                session={effectiveRoute.session === "PM" ? "PM" : "AM"}
-                selectedCompanyId={route.company || route.focus}
-                search={route.q}
-                industries={route.industries}
-                mode="fullscreen"
-                boothTourEnabled={
-                  !settingNumber && !selected && !firstVisitTourActive
-                }
-                detailPanelOpen={Boolean(selected && !settingNumber)}
-                detailPanel={
-                  selected && !settingNumber ? (
-                    <MapCompanyPanel
-                      company={selected}
-                      saved={saved.has(selected.id)}
-                      assigned={assignedIDs.has(selected.id)}
-                      onSave={() => toggleSave(selected)}
-                      notification={
-                        error ? <Message error>{error}</Message> : undefined
-                      }
-                      focusOnOpen={panelKeyboardFocus.current}
-                      onClose={closeCompany}
-                      returnFocus={returnMapFocus}
-                    />
-                  ) : undefined
-                }
-                onlySaved={route.saved}
-                onlyAssigned={route.assigned}
-                onFiltersChange={(patch) =>
-                  changeRoute(
-                    patch,
-                    typeof patch.q === "string" &&
-                      Object.keys(patch).length === 1,
-                  )
-                }
-                savedCompanyIds={saved}
-                assignedCompanyIds={assignedIDs}
-                onSelectCompany={(company) => {
-                  const active = document.activeElement;
-                  if (active instanceof HTMLElement && active !== document.body)
-                    mapReturnFocus.current = active;
-                  panelKeyboardFocus.current =
-                    mapInteraction.current === "keyboard";
-                  changeRoute({
-                    company: company.id,
-                    focus: company.id,
-                    session: company.session,
-                  });
-                }}
-                onSessionChange={(session) =>
-                  changeRoute({ session, company: "", focus: "" })
-                }
-                onExpired={expireSession}
-              />
-            )}
-            {route.view === "plan" && (
-              <FavoritesView
-                data={data}
-                saved={saved}
-                retainedFavoriteIDs={retainedFavoriteIDs}
-                assignment={assignment}
-                assignedIDs={assignedIDs}
-                rosterNumber={preferences.roster_number}
-                route={route}
-                onSave={toggleSave}
-                onSelect={openCompany}
-                onConfigure={configureRoster}
-                onFind={findCompanies}
-              />
-            )}
-            {route.view === "info" && (
-              <InformationView
-                data={data}
-                onExpired={expireSession}
-                scope={`${user.sub}:${preferences.department}:${preferences.grade}:${preferences.roster_number}`}
-              />
-            )}
+            <GuidanceContext.Provider
+              value={{
+                data,
+                user,
+                preferences,
+                assignment,
+                saved,
+                retainedFavoriteIDs,
+                assignedIDs,
+                route,
+                effectiveRoute,
+                eventTime,
+                selected,
+                settingNumber,
+                firstVisitTourActive,
+                panelKeyboardFocus,
+                error,
+                changeRoute,
+                navigateToView,
+                openCompany,
+                closeCompany,
+                selectMapCompany,
+                returnMapFocus,
+                findCompanies,
+                toggleSave,
+                configureRoster,
+                expireSession,
+              }}
+            >
+              {pageIsCurrent && children}
+            </GuidanceContext.Provider>
           </main>
         )}
         {(ready || status === "signed-out") && (
