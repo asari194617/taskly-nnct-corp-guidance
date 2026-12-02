@@ -552,7 +552,11 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
   ]) {
     // The static server has no SPA fallback: these succeed only when Next
     // really exported every page, including paths visited directly on reload.
-    expect((await page.request.get(path)).status()).toBe(200);
+    const response = await page.request.get(path);
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(
+      `rel="canonical" href="${new URL(path, site).href}"`,
+    );
   }
 });
 
@@ -2362,7 +2366,7 @@ test("Home recommendation details, interest toggles and booth links preserve rea
     .getByRole("region", { name: "おすすめ", exact: true })
     .getByRole("link", { name: "探す", exact: true })
     .click();
-  expect(new URL(page.url()).pathname).toBe("/search/");
+  await expect(page).toHaveURL((url) => url.pathname === "/search/");
   await expect(page.getByRole("searchbox")).toBeVisible();
   await assertCompanyCount(page, 2);
   await expect(
