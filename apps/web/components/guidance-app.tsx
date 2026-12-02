@@ -1,22 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
-import {
-  api,
-  APIError,
-  API_URL,
-  REQUEST_BUDGET,
-  documentURL,
-} from "../lib/api";
 import {
   focusedMapRoute,
   routeHref,
   type RouteState,
   type View,
 } from "../lib/route-state";
-import type { Company, Guidance, Preferences, User } from "../lib/types";
 import VenueMap from "./venue-map";
 import HeaderActions from "./header-actions";
 import HomeDashboard from "./home-dashboard";
@@ -24,20 +16,6 @@ import FirstVisitTour from "./first-visit-tour";
 import GuestIntroduction from "./guest-introduction";
 import LoginDialog from "./login-dialog";
 import { useEventTime } from "./use-event-time";
-import {
-  clearOfflinePack,
-  restoreOfflinePack,
-  saveOfflinePack,
-  readOfflineLogoutIntent,
-  setOfflineLogoutIntent,
-  updateOfflineBookmarks,
-  readOfflineMap,
-  saveOfflineMap,
-  type OfflinePack,
-  type OfflineSession,
-  OFFLINE_TTL,
-} from "../lib/offline-store";
-import { registerOfflineShell } from "../lib/offline-shell";
 import { OfflineProvider } from "./offline-context";
 import { FavoritePendingProvider, MapCompanyPanel } from "./company-details";
 import CompanyDialog from "./company-dialog";
@@ -48,46 +26,8 @@ import InformationView from "./information-view";
 import RosterDialog from "./roster-dialog";
 import ScheduleView from "./schedule-view";
 import { GuidanceBrand, GuidanceNavigation } from "./guidance-navigation";
-import { rememberLoginRoute, useGuidanceRoute } from "./use-guidance-route";
-
-const logoutIntentKey = "guidance-offline-logout";
-const resetOfflineKey = "guidance-offline-reset";
-function localLogoutIntent(value?: boolean) {
-  try {
-    if (value === true) localStorage.setItem(logoutIntentKey, "1");
-    if (value === false) localStorage.removeItem(logoutIntentKey);
-    return localStorage.getItem(logoutIntentKey) === "1";
-  } catch {
-    return false;
-  }
-}
-function announceOfflineReset() {
-  try {
-    localStorage.setItem(resetOfflineKey, `${Date.now()}:${Math.random()}`);
-  } catch {}
-}
-function transportFailure(cause: unknown) {
-  return (
-    cause instanceof TypeError ||
-    (typeof cause === "object" &&
-      cause !== null &&
-      "name" in cause &&
-      cause.name === "AbortError")
-  );
-}
-function sameProfile(first: Preferences, second: Preferences) {
-  return (
-    first.department === second.department &&
-    first.grade === second.grade &&
-    first.roster_number === second.roster_number
-  );
-}
-
-type BookmarkState = {
-  saved: Set<string>;
-  retained: Set<string>;
-  pending: Set<string>;
-};
+import { useGuidanceRoute } from "./use-guidance-route";
+import { useGuidanceSession } from "./use-guidance-session";
 
 export default function GuidanceApp({
   initialView = "home",
@@ -103,63 +43,33 @@ export default function GuidanceApp({
     openCompany,
     closeCompany,
   } = useGuidanceRoute(initialView);
-  const [user, setUser] = useState<User | null>(null);
-  const [data, setData] = useState<Guidance | null>(null);
-  const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const {
+    user,
+    data,
+    preferences,
+    status,
+    error,
+    offline,
+    offlineSession,
+    offlineSavedAt,
+    offlinePreparation,
+    shellReady,
+    busy,
+    settingNumber,
+    bookmarkState,
+    load,
+    startLogin,
+    logout,
+    expireSession,
+    markOffline,
+    toggleSave,
+    configureRoster,
+    closeRoster,
+    reloadAfterRosterChange,
+  } = useGuidanceSession();
+  const { saved, retained: retainedFavoriteIDs } = bookmarkState;
   const eventTime = useEventTime(data?.event.date, data?.schedule);
-  const [status, setStatus] = useState<
-    "loading" | "signed-out" | "ready" | "error"
-  >("loading");
-  const [error, setError] = useState("");
   const [loginRoute, setLoginRoute] = useState<RouteState | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [offlineSession, setOfflineSession] = useState<OfflineSession | null>(
-    null,
-  );
-  const [offlineSavedAt, setOfflineSavedAt] = useState<number | null>(null);
-  const [offlinePreparation, setOfflinePreparation] = useState<
-    "preparing" | "ready" | "partial" | "unavailable"
-  >("preparing");
-  const [shellReady, setShellReady] = useState(false);
-  const activePack = useRef<OfflinePack | null>(null);
-  const verifiedIdentity = useRef<User | null>(null);
-  const confirmedSaved = useRef(new Set<string>());
-  const loadRequest = useRef<AbortController | null>(null);
-  const logoutInFlight = useRef<Promise<void> | null>(null);
-  const preparationRequest = useRef<AbortController | null>(null);
-
-  const [bookmarkState, setBookmarkState] = useState<BookmarkState>(() => ({
-    saved: new Set(),
-    retained: new Set(),
-    pending: new Set(),
-  }));
-  const bookmarkSnapshot = useRef(bookmarkState);
-  const saved = bookmarkState.saved;
-  const retainedFavoriteIDs = bookmarkState.retained;
-  const updateBookmarks = useCallback(
-    (update: (previous: BookmarkState) => BookmarkState) => {
-      // Keep event handlers on the latest optimistic snapshot even before
-      // React renders a batch of changes for different companies.
-      const next = update(bookmarkSnapshot.current);
-      bookmarkSnapshot.current = next;
-      setBookmarkState(next);
-    },
-    [],
-  );
-  const resetBookmarks = useCallback(
-    (companyIDs: string[] = []) => {
-      updateBookmarks(() => ({
-        saved: new Set(companyIDs),
-        retained: new Set(companyIDs),
-        pending: new Set(),
-      }));
-    },
-    [updateBookmarks],
-  );
-  const authGeneration = useRef(0);
-  const [busy, setBusy] = useState(false);
-  const [settingNumber, setSettingNumber] = useState(false);
-  const bookmarkRequests = useRef(new Set<string>());
   const mapReturnFocus = useRef<HTMLElement | null>(null);
   const mainContent = useRef<HTMLElement>(null);
   const [firstVisitTourActive, setFirstVisitTourActive] = useState(true);
@@ -181,457 +91,8 @@ export default function GuidanceApp({
       )
       ?.focus({ preventScroll: true });
   }, []);
-  const clearDisplay = useCallback(
-    (abortLoad = true) => {
-      verifiedIdentity.current = null;
-      activePack.current = null;
-      preparationRequest.current?.abort();
-      if (abortLoad) loadRequest.current?.abort();
-      setData(null);
-      setUser(null);
-      setPreferences(null);
-      setOfflineSession(null);
-      setOfflineSavedAt(null);
-      confirmedSaved.current = new Set();
-      resetBookmarks();
-      setSettingNumber(false);
-    },
-    [resetBookmarks],
-  );
-  const endSession = useCallback(
-    (reason: "guest" | "expired") => {
-      authGeneration.current++;
-      clearDisplay();
-      void clearOfflinePack().then(announceOfflineReset);
-      setError(
-        reason === "expired"
-          ? "ログインの有効期限が切れました。もう一度ログインしてください。"
-          : "",
-      );
-      setOffline(!navigator.onLine);
-      setStatus("signed-out");
-    },
-    [clearDisplay],
-  );
-  const expireSession = useCallback(() => endSession("expired"), [endSession]);
-  const markOffline = useCallback(() => {
-    setOffline(true);
-    setSettingNumber(false);
-    resetBookmarks([...confirmedSaved.current]);
-  }, [resetBookmarks]);
-  const activatePack = useCallback(
-    (pack: OfflinePack) => {
-      activePack.current = pack;
-      verifiedIdentity.current = pack.user;
-      confirmedSaved.current = new Set(pack.bookmarks);
-      resetBookmarks(pack.bookmarks);
-      setUser(pack.user);
-      setData(pack.guidance);
-      setPreferences(pack.preferences);
-      setOfflineSession(pack.session);
-      setOfflineSavedAt(pack.savedAt);
-      setSettingNumber(false);
-      setOffline(true);
-      setError("");
-      setStatus("ready");
-    },
-    [resetBookmarks],
-  );
-  const finishPendingLogout = useCallback(() => {
-    if (logoutInFlight.current) return logoutInFlight.current;
-    const request = (async () => {
-      setBusy(true);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
-      try {
-        const response = await fetch(`${API_URL}/auth/logout`, {
-          method: "POST",
-          credentials: "include",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error();
-        await setOfflineLogoutIntent(false);
-        localLogoutIntent(false);
-        setOffline(false);
-      } catch {
-        setError(
-          "端末の保存データは削除しました。ログアウトの完了には接続が必要です。",
-        );
-      } finally {
-        clearTimeout(timer);
-        logoutInFlight.current = null;
-        setBusy(false);
-      }
-    })();
-    logoutInFlight.current = request;
-    return request;
-  }, []);
-  const prepareMaps = useCallback(
-    async (pack: OfflinePack, generation: number) => {
-      preparationRequest.current?.abort();
-      const controller = new AbortController();
-      preparationRequest.current = controller;
-      setOfflinePreparation("preparing");
-      const maps = pack.guidance.documents.filter(
-        (item) => item.kind === "map" && item.mime_type.startsWith("image/"),
-      );
-      const results = await Promise.allSettled(
-        maps.map(async (item) => {
-          if (await readOfflineMap(pack.session, item.id)) return;
-          const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
-          try {
-            const signed = await documentURL(item.id, controller.signal);
-            const response = await fetch(signed.url, {
-              credentials: "omit",
-              cache: "no-store",
-              signal: controller.signal,
-            });
-            if (!response.ok) throw new Error("Map download failed");
-            const blob = await response.blob();
-            if (!blob.type.startsWith("image/") || !blob.size)
-              throw new Error("Invalid map");
-            if (
-              generation !== authGeneration.current ||
-              controller.signal.aborted
-            )
-              return;
-            await saveOfflineMap(pack.session, item.id, blob);
-            if (!(await readOfflineMap(pack.session, item.id)))
-              throw new Error("Map was not saved");
-          } catch (cause) {
-            if (
-              generation === authGeneration.current &&
-              cause instanceof APIError &&
-              (cause.status === 401 || cause.status === 403)
-            )
-              expireSession();
-            throw cause;
-          } finally {
-            clearTimeout(timer);
-          }
-        }),
-      );
-      if (generation === authGeneration.current && !controller.signal.aborted)
-        setOfflinePreparation(
-          results.every((item) => item.status === "fulfilled")
-            ? "ready"
-            : "partial",
-        );
-      else if (generation === authGeneration.current)
-        setOfflinePreparation("partial");
-    },
-    [expireSession],
-  );
-  const load = useCallback(async () => {
-    const generation = ++authGeneration.current;
-    loadRequest.current?.abort();
-    preparationRequest.current?.abort();
-    const controller = new AbortController();
-    loadRequest.current = controller;
-    const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
-    if (!verifiedIdentity.current) setStatus("loading");
-    else markOffline();
-    setError("");
-    let attemptedIdentity: User | null = null;
-    let fallbackAllowed = true;
-    try {
-      if (localLogoutIntent() || (await readOfflineLogoutIntent())) {
-        if (generation !== authGeneration.current) return;
-        clearDisplay();
-        setOffline(!navigator.onLine);
-        setStatus("signed-out");
-        if (navigator.onLine) void finishPendingLogout();
-        return;
-      }
-      const identity = await api<{ user: User }>("/api/me", {
-        signal: controller.signal,
-      });
-      if (generation !== authGeneration.current) return;
-      attemptedIdentity = identity.user;
-      let cached = await restoreOfflinePack();
-      if (generation !== authGeneration.current) return;
-      if (
-        (cached && cached.user.sub !== identity.user.sub) ||
-        (verifiedIdentity.current &&
-          verifiedIdentity.current.sub !== identity.user.sub)
-      ) {
-        clearDisplay(false);
-        setStatus("loading");
-        await clearOfflinePack();
-        if (generation !== authGeneration.current) return;
-        announceOfflineReset();
-        cached = null;
-      }
-      const results = await Promise.allSettled([
-        api<Guidance>("/api/guidance", { signal: controller.signal }),
-        api<{ company_ids: string[] }>("/api/bookmarks", {
-          signal: controller.signal,
-        }),
-        api<Preferences>("/api/preferences", { signal: controller.signal }),
-      ]);
-      if (generation !== authGeneration.current) return;
-      const denied = results.find(
-        (item) =>
-          item.status === "rejected" &&
-          item.reason instanceof APIError &&
-          (item.reason.status === 401 || item.reason.status === 403),
-      );
-      if (denied?.status === "rejected") throw denied.reason;
-      const [guidanceResult, bookmarkResult, profileResult] = results;
-      if (
-        cached &&
-        ((profileResult.status === "fulfilled" &&
-          !sameProfile(profileResult.value, cached.preferences)) ||
-          (guidanceResult.status === "fulfilled" &&
-            guidanceResult.value.event.date !== cached.guidance.event.date))
-      ) {
-        clearDisplay(false);
-        setStatus("loading");
-        await clearOfflinePack();
-        if (generation !== authGeneration.current) return;
-        announceOfflineReset();
-        cached = null;
-        fallbackAllowed = false;
-      }
-      if (
-        guidanceResult.status !== "fulfilled" ||
-        bookmarkResult.status !== "fulfilled" ||
-        profileResult.status !== "fulfilled"
-      ) {
-        const failed = results.find((item) => item.status === "rejected");
-        if (
-          failed?.status === "rejected" &&
-          transportFailure(failed.reason) &&
-          cached
-        ) {
-          if (generation === authGeneration.current) activatePack(cached);
-          return;
-        }
-        throw failed?.status === "rejected" ? failed.reason : new Error();
-      }
-      const guidance = guidanceResult.value,
-        bookmarks = bookmarkResult.value,
-        profile = profileResult.value;
-      const pack = await saveOfflinePack(
-        {
-          user: identity.user,
-          guidance,
-          preferences: profile,
-          bookmarks: bookmarks.company_ids,
-        },
-        () => generation === authGeneration.current,
-      );
-      if (generation !== authGeneration.current) return;
-      activePack.current = pack;
-      verifiedIdentity.current = identity.user;
-      confirmedSaved.current = new Set(bookmarks.company_ids);
-      resetBookmarks(bookmarks.company_ids);
-      setUser(identity.user);
-      setData(guidance);
-      setPreferences(profile);
-      setOfflineSession(pack?.session ?? null);
-      setOfflineSavedAt(pack?.savedAt ?? Date.now());
-      setSettingNumber(profile.roster_number === null);
-      setOffline(false);
-      setStatus("ready");
-      if (pack) void prepareMaps(pack, generation);
-      else setOfflinePreparation("unavailable");
-    } catch (cause) {
-      if (generation !== authGeneration.current) return;
-      if (
-        cause instanceof APIError &&
-        (cause.status === 401 || cause.status === 403)
-      ) {
-        const initialGuest =
-          cause.status === 401 &&
-          !attemptedIdentity &&
-          !verifiedIdentity.current;
-        endSession(initialGuest ? "guest" : "expired");
-        return;
-      }
-      if (transportFailure(cause) && fallbackAllowed) {
-        const cached = await restoreOfflinePack(attemptedIdentity?.sub);
-        if (generation !== authGeneration.current) return;
-        if (cached) {
-          activatePack(cached);
-          return;
-        }
-      }
-      clearDisplay();
-      setError(
-        cause instanceof APIError
-          ? cause.message
-          : "保存済みの情報がありません。接続してからもう一度お試しください。",
-      );
-      setStatus("error");
-    } finally {
-      clearTimeout(timer);
-      if (loadRequest.current === controller) loadRequest.current = null;
-    }
-  }, [
-    activatePack,
-    clearDisplay,
-    endSession,
-    finishPendingLogout,
-    markOffline,
-    prepareMaps,
-    resetBookmarks,
-  ]);
-  useEffect(() => {
-    void load();
-    return () => {
-      authGeneration.current++;
-      loadRequest.current?.abort();
-      preparationRequest.current?.abort();
-    };
-  }, [load]);
-  useEffect(() => {
-    void registerOfflineShell().then(setShellReady);
-  }, []);
-  useEffect(() => {
-    const disconnected = () => {
-      loadRequest.current?.abort();
-      markOffline();
-    };
-    const reconnected = () => {
-      void load();
-    };
-    const reset = (event: StorageEvent) => {
-      if (event.key !== resetOfflineKey) return;
-      authGeneration.current++;
-      clearDisplay();
-      setOffline(!navigator.onLine);
-      setError(
-        "アカウントまたは名簿設定が変更されました。接続してログインし直してください。",
-      );
-      setStatus("signed-out");
-    };
-    window.addEventListener("offline", disconnected);
-    window.addEventListener("online", reconnected);
-    window.addEventListener("storage", reset);
-    return () => {
-      window.removeEventListener("offline", disconnected);
-      window.removeEventListener("online", reconnected);
-      window.removeEventListener("storage", reset);
-    };
-  }, [clearDisplay, load, markOffline]);
-  useEffect(() => {
-    if (!offlineSavedAt) return;
-    const remaining =
-      (offlineSession?.expiresAt ?? offlineSavedAt + OFFLINE_TTL) - Date.now();
-    const timer = setTimeout(
-      () => {
-        if (!offline) {
-          void load();
-          return;
-        }
-        authGeneration.current++;
-        clearDisplay();
-        void clearOfflinePack().then(announceOfflineReset);
-        setError(
-          "保存済みの情報の有効期限が切れました。接続して更新してください。",
-        );
-        setStatus("error");
-      },
-      Math.max(0, remaining),
-    );
-    return () => clearTimeout(timer);
-  }, [clearDisplay, load, offline, offlineSession, offlineSavedAt]);
-  async function toggleSave(company: Company) {
-    if (offline) return;
-    const session = activePack.current?.session;
-    const generation = authGeneration.current;
-    const requestKey = `${generation}:${company.id}`;
-    if (bookmarkRequests.current.has(requestKey)) return;
-    bookmarkRequests.current.add(requestKey);
-    const wasSaved = bookmarkSnapshot.current.saved.has(company.id);
-    const wasRetained = bookmarkSnapshot.current.retained.has(company.id);
-    setError("");
-    updateBookmarks((previous) => {
-      const nextSaved = new Set(previous.saved);
-      if (wasSaved) nextSaved.delete(company.id);
-      else nextSaved.add(company.id);
-      return {
-        saved: nextSaved,
-        retained: new Set(previous.retained).add(company.id),
-        pending: new Set(previous.pending).add(company.id),
-      };
-    });
-    try {
-      await api<void>(`/api/bookmarks/${encodeURIComponent(company.id)}`, {
-        method: wasSaved ? "DELETE" : "PUT",
-      });
-      if (generation !== authGeneration.current) return;
-      if (wasSaved) confirmedSaved.current.delete(company.id);
-      else confirmedSaved.current.add(company.id);
-      // Only the server-confirmed set reaches persistent storage; other
-      // optimistic mutations are intentionally absent from this snapshot.
-      if (session)
-        void updateOfflineBookmarks(session, [...confirmedSaved.current]);
-      updateBookmarks((previous) => {
-        const next = new Set(previous.saved);
-        if (wasSaved) next.delete(company.id);
-        else next.add(company.id);
-        return { ...previous, saved: next };
-      });
-    } catch (cause) {
-      if (generation !== authGeneration.current) return;
-      if (cause instanceof APIError && cause.status === 401) expireSession();
-      else {
-        // Roll back only this company; simultaneous changes to other
-        // companies must remain visible and retain their own server result.
-        updateBookmarks((previous) => {
-          const nextSaved = new Set(previous.saved);
-          const nextRetained = new Set(previous.retained);
-          if (wasSaved) nextSaved.add(company.id);
-          else nextSaved.delete(company.id);
-          if (wasRetained) nextRetained.add(company.id);
-          else nextRetained.delete(company.id);
-          return {
-            saved: nextSaved,
-            retained: nextRetained,
-            pending: previous.pending,
-          };
-        });
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "気になるを更新できませんでした。もう一度お試しください。",
-        );
-      }
-    } finally {
-      bookmarkRequests.current.delete(requestKey);
-      if (generation === authGeneration.current) {
-        updateBookmarks((previous) => {
-          const pending = new Set(previous.pending);
-          pending.delete(company.id);
-          return { ...previous, pending };
-        });
-      }
-    }
-  }
-  async function logout() {
-    setBusy(true);
-    setError("");
-    localLogoutIntent(true);
-    authGeneration.current++;
-    clearDisplay();
-    setOffline(!navigator.onLine);
-    setStatus("signed-out");
-    await Promise.all([setOfflineLogoutIntent(true), clearOfflinePack()]);
-    announceOfflineReset();
-    await finishPendingLogout();
-    setBusy(false);
-  }
   function requireLogin(view: View = "search") {
     setLoginRoute({ ...getCurrentRoute(), view, company: "" });
-  }
-  async function startLogin(target: RouteState = getCurrentRoute()) {
-    localLogoutIntent(false);
-    await setOfflineLogoutIntent(false);
-    rememberLoginRoute(target);
-    window.location.href = `${API_URL}/auth/start`;
   }
   function navigate(view: View) {
     if (status !== "ready") {
@@ -705,9 +166,7 @@ export default function GuidanceApp({
                 rosterNumber={preferences.roster_number}
                 busy={busy}
                 currentView={route.view}
-                onConfigure={() => {
-                  if (!offline) setSettingNumber(true);
-                }}
+                onConfigure={configureRoster}
                 onInformation={() => navigateToView("info")}
                 onLogout={() => void logout()}
               />
@@ -766,7 +225,7 @@ export default function GuidanceApp({
                       <Button
                         size="large"
                         disabled={busy || offline}
-                        onClick={() => void startLogin()}
+                        onClick={() => void startLogin(getCurrentRoute())}
                       >
                         学校のメールアドレスでログイン
                       </Button>
@@ -818,9 +277,7 @@ export default function GuidanceApp({
                   onRouteChange={changeRoute}
                   onSelectCompany={openCompany}
                   onSaveCompany={toggleSave}
-                  onConfigure={() => {
-                    if (!offline) setSettingNumber(true);
-                  }}
+                  onConfigure={configureRoster}
                   onExpired={expireSession}
                 />
               )}
@@ -917,9 +374,7 @@ export default function GuidanceApp({
                   route={route}
                   onSave={toggleSave}
                   onSelect={openCompany}
-                  onConfigure={() => {
-                    if (!offline) setSettingNumber(true);
-                  }}
+                  onConfigure={configureRoster}
                   onFind={findCompanies}
                 />
               )}
@@ -957,17 +412,9 @@ export default function GuidanceApp({
         {ready && settingNumber && (
           <RosterDialog
             number={preferences.roster_number}
-            onClose={() => setSettingNumber(false)}
+            onClose={closeRoster}
             onExpired={expireSession}
-            onSaved={async () => {
-              const generation = ++authGeneration.current;
-              clearDisplay();
-              setStatus("loading");
-              await clearOfflinePack();
-              if (generation !== authGeneration.current) return;
-              announceOfflineReset();
-              void load();
-            }}
+            onSaved={reloadAfterRosterChange}
           />
         )}
         {ready && selected && !settingNumber && route.view !== "map" && (
