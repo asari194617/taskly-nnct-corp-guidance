@@ -15,7 +15,6 @@ import {
   type View,
 } from "../lib/route-state";
 import type { Company } from "../lib/types";
-import { guidancePageTitle } from "./guidance-navigation";
 
 const returnKey = "guidance-return-route";
 
@@ -117,9 +116,6 @@ export function useGuidanceRoute() {
       writeURL(target, true);
     }
   }, [writeURL]);
-  useEffect(() => {
-    document.title = guidancePageTitle(route.view);
-  }, [route.view]);
   function openCompany(company: Company) {
     changeRoute(
       routeRef.current.view === "map"

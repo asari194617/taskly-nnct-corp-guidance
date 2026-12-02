@@ -843,6 +843,11 @@ test("Shared company URLs restore through OAuth and browser back/forward", async
   await expect(
     page.getByRole("listitem").filter({ hasText: "検証用の筆記具" }),
   ).toBeVisible();
+  await nav(page, "ホーム").click();
+  await expect(
+    page.getByRole("heading", { name: "ホーム", level: 1 }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle("ホーム | 企業ガイダンス | Taskly");
 });
 
 test("Desktop map previews follow the cursor and flip within map edges without moving the map", async ({

@@ -36,14 +36,6 @@ export function GuidanceBrand({ homeHref }: { homeHref: string }) {
   );
 }
 
-export function guidancePageTitle(view: View) {
-  const title =
-    view === "info"
-      ? "配布資料の案内"
-      : navigation.find((item) => item.id === view)?.title || "ホーム";
-  return `${title} | 企業ガイダンス | Taskly`;
-}
-
 export function GuidanceNavigation({
   mobile = false,
   route,
