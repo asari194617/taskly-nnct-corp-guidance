@@ -1,5 +1,6 @@
 "use client";
 
+import { interceptLink } from "../lib/intercept-link";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
 import AccountMenu from "./account-menu";
 import { Icon } from "./icons";
@@ -31,19 +32,7 @@ export default function HeaderActions({
         variant={currentView === "info" ? undefined : "subtle"}
         aria-label="配布資料の案内"
         aria-current={currentView === "info" ? "page" : undefined}
-        onClick={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          event.preventDefault();
-          onInformation();
-        }}
+        onClick={(event) => interceptLink(event, onInformation)}
       >
         <Icon name="document" size={22} />
       </TextLink>

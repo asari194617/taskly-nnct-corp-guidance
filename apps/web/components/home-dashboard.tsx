@@ -1,7 +1,7 @@
 "use client";
 
+import { interceptLink } from "../lib/intercept-link";
 import { useRef, useState } from "react";
-import type { MouseEvent } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
@@ -36,20 +36,6 @@ export type HomeDashboardProps = {
   onConfigure: () => void;
   onExpired: () => void;
 };
-
-function follow(event: MouseEvent<HTMLAnchorElement>, action: () => void) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
-  event.preventDefault();
-  action();
-}
 
 export default function HomeDashboard({
   data,
@@ -175,7 +161,9 @@ export default function HomeDashboard({
           {company ? (
             <TextLink
               href={routeHref({ ...route, company: company.id })}
-              onClick={(event) => follow(event, () => onSelectCompany(company))}
+              onClick={(event) =>
+                interceptLink(event, () => onSelectCompany(company))
+              }
             >
               {company.name}
             </TextLink>
@@ -197,7 +185,7 @@ export default function HomeDashboard({
             <TextLink
               href={routeHref(map(company))}
               onClick={(event) =>
-                follow(event, () => onRouteChange(map(company)))
+                interceptLink(event, () => onRouteChange(map(company)))
               }
               icon={<Icon name="location" size={16} />}
             >
@@ -371,7 +359,7 @@ export default function HomeDashboard({
               <TextLink
                 href={routeHref({ ...route, view: "search", company: "" })}
                 onClick={(event) =>
-                  follow(event, () =>
+                  interceptLink(event, () =>
                     onRouteChange({ view: "search", company: "" }),
                   )
                 }
@@ -388,7 +376,7 @@ export default function HomeDashboard({
                         <TextLink
                           href={routeHref({ ...route, company: company.id })}
                           onClick={(event) =>
-                            follow(event, () => onSelectCompany(company))
+                            interceptLink(event, () => onSelectCompany(company))
                           }
                         >
                           {company.name}

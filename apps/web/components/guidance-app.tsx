@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
-import { Checkbox } from "@openameba/spindle-ui/Form/Checkbox";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
-import { SegmentedControl } from "@openameba/spindle-ui/SegmentedControl";
-import { TextField } from "@openameba/spindle-ui/Form/TextField";
-import { InlineNotification } from "@openameba/spindle-ui/InlineNotification";
-import { api, APIError, API_URL } from "../lib/api";
+import {
+  api,
+  APIError,
+  API_URL,
+  REQUEST_BUDGET,
+  documentURL,
+} from "../lib/api";
 import {
   defaultRoute,
   readRoute,
@@ -18,27 +19,15 @@ import {
   type RouteState,
   type View,
 } from "../lib/route-state";
-import type {
-  Assignment,
-  Company,
-  Guidance,
-  Preferences,
-  User,
-} from "../lib/types";
+import type { Company, Guidance, Preferences, User } from "../lib/types";
 import { Icon, type IconName } from "./icons";
 import VenueMap from "./venue-map";
 import HeaderActions from "./header-actions";
-import IncrementalCompanyList from "./incremental-company-list";
-import IndustryChips from "./industry-chips";
 import HomeDashboard from "./home-dashboard";
 import FirstVisitTour from "./first-visit-tour";
 import GuestIntroduction from "./guest-introduction";
-import CompanyCardView from "./company-card";
-import CompanySearchField from "./company-search-field";
 import LoginDialog from "./login-dialog";
-import { useDocumentNavigation } from "./use-document-navigation";
 import { useEventTime } from "./use-event-time";
-import { formatScheduleTime, type EventTimeState } from "../lib/event-time";
 import {
   clearOfflinePack,
   restoreOfflinePack,
@@ -53,18 +42,19 @@ import {
   OFFLINE_TTL,
 } from "../lib/offline-store";
 import { registerOfflineShell } from "../lib/offline-shell";
-import { OfflineProvider, useOffline } from "./offline-context";
-import { documentURL } from "../lib/api";
-import {
-  CompanyDetailContent,
-  FavoriteButton,
-  FavoritePendingProvider,
-  MapCompanyPanel,
-} from "./company-details";
+import { OfflineProvider } from "./offline-context";
+import { FavoritePendingProvider, MapCompanyPanel } from "./company-details";
+import CompanyDialog from "./company-dialog";
+import CompanySearchView from "./company-search-view";
+import FavoritesView from "./favorites-view";
+import { Message } from "./guidance-feedback";
+import InformationView from "./information-view";
+import RosterDialog from "./roster-dialog";
+import ScheduleView from "./schedule-view";
+import { interceptLink } from "../lib/intercept-link";
 
 const logoutIntentKey = "guidance-offline-logout";
 const resetOfflineKey = "guidance-offline-reset";
-const requestBudget = 15_000;
 function localLogoutIntent(value?: boolean) {
   try {
     if (value === true) localStorage.setItem(logoutIntentKey, "1");
@@ -128,56 +118,6 @@ function Brand({ homeHref }: { homeHref: string }) {
       <span className="brand-caption">企業ガイダンス</span>
     </a>
   );
-}
-
-function Message({
-  children,
-  error = false,
-}: {
-  children: ReactNode;
-  error?: boolean;
-}) {
-  return (
-    <InlineNotification.Frame
-      visible
-      variant={error ? "error" : "information"}
-      role={error ? "alert" : "status"}
-    >
-      <InlineNotification.Icon>
-        <Icon name="info" />
-      </InlineNotification.Icon>
-      <InlineNotification.Text>{children}</InlineNotification.Text>
-    </InlineNotification.Frame>
-  );
-}
-function intercept(event: MouseEvent<HTMLAnchorElement>, action: () => void) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
-  event.preventDefault();
-  action();
-}
-function timeLabel(value: string) {
-  return formatScheduleTime(value);
-}
-function normalized(value: string) {
-  return value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
-}
-
-function withContentKeys<T>(items: T[], content: (item: T) => string) {
-  const occurrences = new Map<string, number>();
-  return items.map((item) => {
-    const text = content(item);
-    const occurrence = occurrences.get(text) || 0;
-    occurrences.set(text, occurrence + 1);
-    return { item, key: JSON.stringify([text, occurrence]) };
-  });
 }
 
 type BookmarkState = {
@@ -406,7 +346,7 @@ export default function GuidanceApp({
     const request = (async () => {
       setBusy(true);
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), requestBudget);
+      const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
       try {
         const response = await fetch(`${API_URL}/auth/logout`, {
           method: "POST",
@@ -443,7 +383,7 @@ export default function GuidanceApp({
       const results = await Promise.allSettled(
         maps.map(async (item) => {
           if (await readOfflineMap(pack.session, item.id)) return;
-          const timer = setTimeout(() => controller.abort(), requestBudget);
+          const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
           try {
             const signed = await documentURL(item.id, controller.signal);
             const response = await fetch(signed.url, {
@@ -493,7 +433,7 @@ export default function GuidanceApp({
     preparationRequest.current?.abort();
     const controller = new AbortController();
     loadRequest.current = controller;
-    const timer = setTimeout(() => controller.abort(), requestBudget);
+    const timer = setTimeout(() => controller.abort(), REQUEST_BUDGET);
     if (!verifiedIdentity.current) setStatus("loading");
     else markOffline();
     setError("");
@@ -886,7 +826,9 @@ export default function GuidanceApp({
                   ) : undefined
                 }
                 aria-current={route.view === item.id ? "page" : undefined}
-                onClick={(event) => intercept(event, () => navigate(item.id))}
+                onClick={(event) =>
+                  interceptLink(event, () => navigate(item.id))
+                }
               >
                 {mobile ? item.short : item.title}
                 {item.id === "plan" && saved.size > 0 ? (
@@ -1055,7 +997,7 @@ export default function GuidanceApp({
                 />
               )}
               {route.view === "search" && (
-                <Companies
+                <CompanySearchView
                   data={data}
                   saved={saved}
                   assignedIDs={assignedIDs}
@@ -1066,7 +1008,7 @@ export default function GuidanceApp({
                 />
               )}
               {route.view === "schedule" && (
-                <Schedule
+                <ScheduleView
                   data={data}
                   assignment={assignment}
                   route={route}
@@ -1137,7 +1079,7 @@ export default function GuidanceApp({
                 />
               )}
               {route.view === "plan" && (
-                <Plan
+                <FavoritesView
                   data={data}
                   saved={saved}
                   retainedFavoriteIDs={retainedFavoriteIDs}
@@ -1162,7 +1104,7 @@ export default function GuidanceApp({
                 />
               )}
               {route.view === "info" && (
-                <Information
+                <InformationView
                   data={data}
                   onExpired={expireSession}
                   scope={`${user.sub}:${preferences.department}:${preferences.grade}:${preferences.roster_number}`}
@@ -1221,772 +1163,5 @@ export default function GuidanceApp({
         )}
       </FavoritePendingProvider>
     </OfflineProvider>
-  );
-}
-
-function RosterDialog({
-  number,
-  onClose,
-  onSaved,
-  onExpired,
-}: {
-  number: number | null;
-  onClose: () => void;
-  onSaved: (profile: Preferences) => void;
-  onExpired: () => void;
-}) {
-  const { offline } = useOffline();
-  const mounted = useRef(false);
-  const request = useRef<AbortController | null>(null);
-  const ref = useRef<HTMLDialogElement>(null),
-    input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(number === null ? "" : String(number)),
-    [pending, setPending] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    mounted.current = true;
-    ref.current?.showModal();
-    input.current?.focus();
-    return () => {
-      mounted.current = false;
-      request.current?.abort();
-      ref.current?.close();
-    };
-  }, []);
-  async function save() {
-    if (offline || pending || !mounted.current) return;
-    const parsed = Number(value);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 99) {
-      setError("名簿番号を確認してください。");
-      return;
-    }
-    setPending(true);
-    setError("");
-    const controller = new AbortController();
-    request.current = controller;
-    const timer = setTimeout(() => controller.abort(), requestBudget);
-    try {
-      const profile = await api<Preferences>("/api/preferences", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roster_number: parsed }),
-        signal: controller.signal,
-      });
-      if (mounted.current && !controller.signal.aborted) onSaved(profile);
-    } catch (cause) {
-      if (!mounted.current) return;
-      if (cause instanceof APIError && cause.status === 401) onExpired();
-      else
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "保存できませんでした。もう一度お試しください。",
-        );
-    } finally {
-      clearTimeout(timer);
-      if (mounted.current) setPending(false);
-    }
-  }
-  return (
-    <dialog
-      ref={ref}
-      className="roster-dialog"
-      aria-labelledby="roster-title"
-      onCancel={(event) => {
-        if (pending) event.preventDefault();
-        else onClose();
-      }}
-    >
-      <form
-        className="dialog-inner"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <h2 id="roster-title">名簿番号の設定</h2>
-        <p className="roster-class">Ec4</p>
-        <label htmlFor="roster-number">名簿番号</label>
-        <TextField
-          ref={input}
-          id="roster-number"
-          type="number"
-          inputMode="numeric"
-          min="1"
-          max="99"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          required
-          disabled={pending}
-          hasError={Boolean(error)}
-          aria-describedby={error ? "roster-error" : undefined}
-        />
-        {error && (
-          <div id="roster-error">
-            <Message error>{error}</Message>
-          </div>
-        )}
-        <div className="dialog-actions">
-          <TextButton type="button" onClick={onClose} disabled={pending}>
-            {number === null ? "あとで" : "キャンセル"}
-          </TextButton>
-          <Button type="submit" disabled={pending}>
-            {pending ? "保存中" : "保存する"}
-          </Button>
-        </div>
-      </form>
-    </dialog>
-  );
-}
-function IndustryFilter({
-  options,
-  selected,
-  onChange,
-}: {
-  options: string[];
-  selected: string[];
-  onChange: (values: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <div className="industry-filter">
-        <Button
-          variant="outlined"
-          layout="fullWidth"
-          aria-expanded={open}
-          aria-controls={open ? "company-industry-options" : undefined}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <span>業種{selected.length ? ` · ${selected.length}件` : ""}</span>
-          <Icon name={open ? "minus" : "plus"} size={18} />
-        </Button>
-      </div>
-      {open && (
-        <div className="industry-options" id="company-industry-options">
-          <IndustryChips
-            options={options}
-            selected={selected}
-            onChange={onChange}
-          />
-          {selected.length > 0 && (
-            <TextButton onClick={() => onChange([])}>業種を解除</TextButton>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Companies({
-  data,
-  saved,
-  assignedIDs,
-  route,
-  onRouteChange,
-  onSave,
-  onSelect,
-}: {
-  data: Guidance;
-  saved: Set<string>;
-  assignedIDs: Set<string>;
-  route: RouteState;
-  onRouteChange: (patch: Partial<RouteState>, replace?: boolean) => void;
-  onSave: (company: Company) => Promise<void>;
-  onSelect: (company: Company) => void;
-}) {
-  const industries = useMemo(
-    () =>
-      [
-        ...new Set(data.companies.flatMap((company) => company.industries)),
-      ].sort((a, b) => a.localeCompare(b, "ja")),
-    [data],
-  );
-  const filtered = useMemo(
-    () =>
-      data.companies.filter(
-        (company) =>
-          (route.session === "all" || company.session === route.session) &&
-          (!route.industries.length ||
-            route.industries.some((industry) =>
-              company.industries.includes(industry),
-            )) &&
-          (!route.saved || saved.has(company.id)) &&
-          (!route.q.trim() ||
-            normalized(
-              `${company.name} ${company.booth} ${company.industries.join(" ")}`,
-            ).includes(normalized(route.q))),
-      ),
-    [data, route, saved],
-  );
-  const ordered = useMemo(
-    () => [...filtered].sort((a, b) => a.name.localeCompare(b.name, "ja")),
-    [filtered],
-  );
-  const listKey = JSON.stringify([
-    "search",
-    route.q,
-    route.session,
-    [...route.industries].sort(),
-    route.saved,
-  ]);
-  return (
-    <>
-      <div className="view-heading">
-        <h1>探す</h1>
-      </div>
-      <section className="company-search" aria-label="企業の検索と絞り込み">
-        <div className="search-row">
-          <CompanySearchField
-            value={route.q}
-            onChange={(q) => onRouteChange({ q }, true)}
-          />
-          <IndustryFilter
-            options={industries}
-            selected={route.industries}
-            onChange={(industries) => onRouteChange({ industries })}
-          />
-        </div>
-        <div className="filter-row">
-          <fieldset className="session-tabs">
-            <legend>参加時間帯</legend>
-            <SegmentedControl
-              selectedId={route.session}
-              options={[
-                { id: "all", label: "すべて" },
-                { id: "AM", label: "午前の部" },
-                { id: "PM", label: "午後の部" },
-              ]}
-              onClick={(_, session) =>
-                onRouteChange({ session: session as RouteState["session"] })
-              }
-            />
-          </fieldset>
-          <div className="saved-filter">
-            <Checkbox
-              checked={route.saved}
-              onChange={(event) =>
-                onRouteChange({ saved: event.target.checked })
-              }
-            >
-              気になるのみ
-            </Checkbox>
-          </div>
-        </div>
-      </section>
-      <div className="results-label" aria-live="polite">
-        <span>
-          <strong>{filtered.length}</strong> 社
-        </span>
-      </div>
-      {filtered.length ? (
-        <IncrementalCompanyList companies={ordered} resetKey={listKey}>
-          {(company) => (
-            <CompanyCard
-              key={company.id}
-              company={company}
-              saved={saved.has(company.id)}
-              assigned={assignedIDs.has(company.id)}
-              route={route}
-              onSave={() => onSave(company)}
-              onSelect={() => onSelect(company)}
-            />
-          )}
-        </IncrementalCompanyList>
-      ) : (
-        <Empty title="条件に合う企業が見つかりません">
-          <Button
-            variant="outlined"
-            onClick={() =>
-              onRouteChange({
-                q: "",
-                session: "all",
-                industries: [],
-                saved: false,
-              })
-            }
-          >
-            条件をリセット
-          </Button>
-        </Empty>
-      )}
-    </>
-  );
-}
-function CompanyCard({
-  company,
-  saved,
-  assigned,
-  route,
-  onSave,
-  onSelect,
-}: {
-  company: Company;
-  saved: boolean;
-  assigned: boolean;
-  route: RouteState;
-  onSave: () => Promise<void>;
-  onSelect: () => void;
-}) {
-  return (
-    <CompanyCardView
-      company={company}
-      assigned={assigned}
-      favorite={
-        <FavoriteButton company={company} saved={saved} onToggle={onSave} />
-      }
-      href={routeHref({ ...route, company: company.id })}
-      onSelect={onSelect}
-    />
-  );
-}
-
-function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="empty-state">
-      <h2>{title}</h2>
-      {children}
-    </div>
-  );
-}
-function CompanyDialog({
-  company,
-  error,
-  saved,
-  assigned,
-  route,
-  onSave,
-  onClose,
-  onMap,
-  data,
-  savedCompanyIds,
-  assignedCompanyIds,
-  onSelect,
-  onExpired,
-}: {
-  company: Company;
-  error: string;
-  saved: boolean;
-  assigned: boolean;
-  route: RouteState;
-  onSave: () => Promise<void>;
-  onClose: () => void;
-  onMap: () => void;
-  data: Guidance;
-  savedCompanyIds: Set<string>;
-  assignedCompanyIds: Set<string>;
-  onSelect: (company: Company) => void;
-  onExpired: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [mapOpen, setMapOpen] = useState(false);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-  const mapHref = routeHref({
-    ...route,
-    view: "map",
-    company: "",
-    focus: company.id,
-    session: company.session,
-    sessionExplicit: true,
-    q: "",
-    industries: [],
-    saved: false,
-    assigned: false,
-  });
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Native Escape dismissal is handled by onCancel; this click handler only dismisses the backdrop.
-    <dialog
-      ref={ref}
-      className="company-dialog"
-      onCancel={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      aria-labelledby="company-dialog-title"
-    >
-      <div className="dialog-inner">
-        <CompanyDetailContent
-          company={company}
-          saved={saved}
-          assigned={assigned}
-          onSave={onSave}
-          titleId="company-dialog-title"
-          notification={error ? <Message error>{error}</Message> : undefined}
-        />
-        <details
-          className="company-map-accordion"
-          onToggle={(event) => setMapOpen(event.currentTarget.open)}
-        >
-          <summary>
-            <Icon name="map" />
-            会場マップ
-            <Icon name="plus" size={16} />
-          </summary>
-          {mapOpen && (
-            <div className="company-map-content">
-              <VenueMap
-                mode="embedded"
-                documents={data.documents}
-                companies={data.companies}
-                session={company.session}
-                selectedCompanyId={company.id}
-                savedCompanyIds={savedCompanyIds}
-                assignedCompanyIds={assignedCompanyIds}
-                onSelectCompany={onSelect}
-                onSessionChange={() => {}}
-                onExpired={onExpired}
-              />
-              <TextLink
-                href={mapHref}
-                icon={<Icon name="external" />}
-                onClick={(event) => intercept(event, onMap)}
-              >
-                マップページを開く
-              </TextLink>
-            </div>
-          )}
-        </details>
-        <div className="company-dialog-actions">
-          <Button variant="neutral" onClick={onClose}>
-            閉じる
-          </Button>
-        </div>
-      </div>
-    </dialog>
-  );
-}
-function Schedule({
-  data,
-  assignment,
-  route,
-  onSelect,
-  onInformation,
-  eventTime,
-}: {
-  data: Guidance;
-  assignment?: Assignment;
-  route: RouteState;
-  onSelect: (company: Company) => void;
-  onInformation: () => void;
-  eventTime: EventTimeState;
-}) {
-  const nextSlot = data.schedule.find(
-    (slot) => slot.id === eventTime.nextSlotId,
-  );
-  return (
-    <>
-      <div className="view-heading">
-        <h1>スケジュール</h1>
-        <TextLink
-          href={routeHref({ ...route, view: "info", company: "" })}
-          icon={<Icon name="info" />}
-          onClick={(event) => intercept(event, onInformation)}
-        >
-          配布資料の案内
-        </TextLink>
-      </div>
-      {eventTime.isEventDay && (
-        <div
-          className="schedule-live-status"
-          role="status"
-          aria-label="現在のスケジュール"
-        >
-          <span>
-            現在時刻 <time>{eventTime.timeLabel}</time>
-          </span>
-          {eventTime.currentSlotId && (
-            <strong>
-              {
-                data.schedule.find(
-                  (slot) => slot.id === eventTime.currentSlotId,
-                )?.title
-              }
-            </strong>
-          )}
-          {!eventTime.currentSlotId && nextSlot && (
-            <span>次は {timeLabel(nextSlot.start)}</span>
-          )}
-          {eventTime.phase === "ended" && (
-            <span>本日のスケジュールは終了しました</span>
-          )}
-        </div>
-      )}
-      <section className="timeline" aria-label="ガイダンススケジュール">
-        {data.schedule.map((slot) => {
-          const visit = assignment?.visits.find(
-              (item) => item.term === slot.term,
-            ),
-            company = data.companies.find(
-              (item) => item.id === visit?.company_id,
-            );
-          return (
-            <article
-              key={slot.id}
-              className={`timeline-item ${slot.term ? "is-term" : ""}`}
-              aria-current={
-                eventTime.currentSlotId === slot.id ? "time" : undefined
-              }
-              data-state={
-                eventTime.currentSlotId === slot.id
-                  ? "current"
-                  : eventTime.endedSlotIds.includes(slot.id)
-                    ? "ended"
-                    : eventTime.nextSlotId === slot.id
-                      ? "next"
-                      : undefined
-              }
-            >
-              <div className="timeline-time">
-                <b>{timeLabel(slot.start)}</b>
-                <span>{timeLabel(slot.end)}</span>
-              </div>
-              <div className="timeline-track">
-                <span />
-              </div>
-              <div className="timeline-content">
-                <div>
-                  <h2>{slot.title}</h2>
-                  {eventTime.currentSlotId === slot.id && (
-                    <span className="schedule-current-badge">現在</span>
-                  )}
-                  {eventTime.nextSlotId === slot.id && (
-                    <span className="schedule-next-badge">次</span>
-                  )}
-                  {eventTime.endedSlotIds.includes(slot.id) && (
-                    <span className="sr-only">終了</span>
-                  )}
-                  {slot.term && (
-                    <span
-                      className={`term-badge ${slot.required_grades.includes(4) ? "required" : ""}`}
-                    >
-                      {slot.required_grades.includes(4)
-                        ? "指定企業"
-                        : "自由見学"}
-                    </span>
-                  )}
-                </div>
-                {company && (
-                  <span className="company-name-link">
-                    <TextLink
-                      href={routeHref({ ...route, company: company.id })}
-                      onClick={(event) =>
-                        intercept(event, () => onSelect(company))
-                      }
-                    >
-                      {company.name} · ブース{company.booth}
-                    </TextLink>
-                  </span>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </section>
-    </>
-  );
-}
-
-function Information({
-  data,
-  onExpired,
-  scope,
-}: {
-  data: Guidance;
-  onExpired: () => void;
-  scope: string;
-}) {
-  const { offline } = useOffline();
-  const { error, opening, openDocument } = useDocumentNavigation(
-    onExpired,
-    scope,
-  );
-  const documents = data.documents.filter(
-    (item) => item.mime_type === "application/pdf",
-  );
-  return (
-    <>
-      <div className="view-heading">
-        <h1>配布資料の案内</h1>
-      </div>
-      {error && <Message error>{error}</Message>}
-      {documents.length > 0 && (
-        <section className="information-documents" aria-label="PDF資料">
-          {documents.map((item) => (
-            <Button
-              key={item.id}
-              variant="outlined"
-              disabled={offline || opening}
-              onClick={() => void openDocument(item.id)}
-            >
-              {item.title}
-              <Icon name="document" size={16} />
-            </Button>
-          ))}
-        </section>
-      )}
-      {(data.notice_sections?.length || data.notices.length) > 0 ? (
-        <div className="notice-sections">
-          {data.notice_sections?.length
-            ? data.notice_sections.map((section) => (
-                <section
-                  key={section.id}
-                  aria-labelledby={`notice-${section.id}`}
-                >
-                  <h2 id={`notice-${section.id}`}>{section.title}</h2>
-                  {withContentKeys(section.blocks, (block) =>
-                    block.type === "paragraph"
-                      ? block.text
-                      : JSON.stringify(block.items),
-                  ).map(({ item: block, key }) =>
-                    block.type === "paragraph" ? (
-                      <p key={key}>{block.text}</p>
-                    ) : (
-                      <ul key={key}>
-                        {withContentKeys(block.items, (item) => item).map(
-                          ({ item, key: itemKey }) => (
-                            <li key={itemKey}>{item}</li>
-                          ),
-                        )}
-                      </ul>
-                    ),
-                  )}
-                </section>
-              ))
-            : withContentKeys(data.notices, (notice) => notice).map(
-                ({ item: notice, key }) => <p key={key}>{notice}</p>,
-              )}
-        </div>
-      ) : (
-        <Empty title="配布資料の案内はありません" />
-      )}
-    </>
-  );
-}
-function Plan({
-  data,
-  saved,
-  retainedFavoriteIDs,
-  assignment,
-  assignedIDs,
-  rosterNumber,
-  route,
-  onSave,
-  onSelect,
-  onConfigure,
-  onFind,
-}: {
-  data: Guidance;
-  saved: Set<string>;
-  retainedFavoriteIDs: Set<string>;
-  assignment?: Assignment;
-  assignedIDs: Set<string>;
-  rosterNumber: number | null;
-  route: RouteState;
-  onSave: (company: Company) => Promise<void>;
-  onSelect: (company: Company) => void;
-  onConfigure: () => void;
-  onFind: () => void;
-}) {
-  const { offline } = useOffline();
-  const companies = data.companies.filter((company) =>
-    retainedFavoriteIDs.has(company.id),
-  );
-  const savedCount = data.companies.filter((company) =>
-    saved.has(company.id),
-  ).length;
-  return (
-    <>
-      <div className="view-heading">
-        <h1>気になる</h1>
-        <TextButton
-          disabled={offline}
-          onClick={onConfigure}
-          aria-label={
-            rosterNumber === null ? "名簿番号を設定" : "名簿番号を変更"
-          }
-        >
-          {rosterNumber === null ? "名簿番号を設定" : `Ec4 · ${rosterNumber}番`}
-        </TextButton>
-      </div>
-      <section className="favorites-panel" aria-labelledby="favorites-title">
-        <div className="section-heading">
-          <h2 id="favorites-title">
-            気になる <span>{savedCount}</span>
-          </h2>
-        </div>
-        {companies.length ? (
-          <IncrementalCompanyList companies={companies} resetKey="favorites">
-            {(company) => (
-              <CompanyCard
-                key={company.id}
-                company={company}
-                saved={saved.has(company.id)}
-                assigned={assignedIDs.has(company.id)}
-                route={route}
-                onSave={() => onSave(company)}
-                onSelect={() => onSelect(company)}
-              />
-            )}
-          </IncrementalCompanyList>
-        ) : (
-          <Empty title="まだ追加されていません">
-            <Button variant="outlined" onClick={onFind}>
-              探す
-            </Button>
-          </Empty>
-        )}
-      </section>
-      <div className="section-heading">
-        <h2 id="favorites-assigned-heading">指定企業</h2>
-      </div>
-      <section
-        className="assigned-companies"
-        aria-labelledby="favorites-assigned-heading"
-      >
-        {assignment ? (
-          <div className="assignment-visits">
-            {assignment.visits.map((visit) => {
-              const company = data.companies.find(
-                  (item) => item.id === visit.company_id,
-                ),
-                slot = data.schedule.find((item) => item.term === visit.term);
-              return company ? (
-                <div className="assignment-visit" key={visit.term}>
-                  <span>
-                    ターム {visit.term}
-                    <small>{slot ? timeLabel(slot.start) : ""}</small>
-                  </span>
-                  <span className="company-name-link">
-                    <TextLink
-                      href={routeHref({ ...route, company: company.id })}
-                      onClick={(event) =>
-                        intercept(event, () => onSelect(company))
-                      }
-                    >
-                      {company.name}
-                    </TextLink>
-                  </span>
-                  <span className="assignment-booth">
-                    ブース {company.booth}
-                  </span>
-                </div>
-              ) : null;
-            })}
-          </div>
-        ) : rosterNumber === null ? (
-          <TextButton disabled={offline} onClick={onConfigure}>
-            名簿番号を設定
-          </TextButton>
-        ) : (
-          <Message>
-            指定企業が見つかりません。名簿番号を確認してください。
-          </Message>
-        )}
-      </section>
-    </>
   );
 }
