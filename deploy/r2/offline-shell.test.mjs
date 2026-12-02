@@ -97,7 +97,7 @@ test("the worker contains only exact public build files and deterministic revisi
       await readFile(join(root, "offline-worker.js"), "utf8"),
       { self, URL },
     );
-    assert.deepEqual(events, ["install", "activate", "fetch"]);
+    assert.deepEqual(events, ["install", "activate", "message", "fetch"]);
     await writeFile(join(root, "index.html"), "<html>new release</html>");
     assert.notEqual(
       (await generateOfflineShell(root)).revision,

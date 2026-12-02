@@ -97,6 +97,10 @@ export function startOfflineWorker(scope, manifest) {
       })(),
     );
   });
+  scope.addEventListener("message", (event) => {
+    if (event.data === "guidance:claim-client")
+      event.waitUntil(scope.clients.claim());
+  });
   scope.addEventListener("fetch", (event) => {
     const request = event.request;
     const url = new URL(request.url);
