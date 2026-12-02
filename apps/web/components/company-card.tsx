@@ -1,3 +1,4 @@
+import { interceptLink } from "../lib/intercept-link";
 import type { MouseEvent, ReactNode } from "react";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
 import type { PreviewCompany } from "../lib/types";
@@ -16,19 +17,8 @@ export default function CompanyCardView({
   href: string;
   onSelect: () => void;
 }) {
-  const select = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    onSelect();
-  };
+  const select = (event: MouseEvent<HTMLAnchorElement>) =>
+    interceptLink(event, onSelect);
   return (
     <article className="company-card">
       <div className="company-card-top">

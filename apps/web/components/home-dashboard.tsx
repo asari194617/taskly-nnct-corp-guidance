@@ -1,7 +1,7 @@
 "use client";
 
+import { interceptLink } from "../lib/intercept-link";
 import { useRef, useState } from "react";
-import type { MouseEvent } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
@@ -16,7 +16,11 @@ import type {
 import type { EventTimeState } from "../lib/event-time";
 import { formatScheduleTime } from "../lib/event-time";
 import { reconcileRecommendations } from "../lib/recommendations";
-import { routeHref, type RouteState } from "../lib/route-state";
+import {
+  focusedMapRoute,
+  routeHref,
+  type RouteState,
+} from "../lib/route-state";
 import { FavoriteButton } from "./company-details";
 import { Icon } from "./icons";
 import { useHomeTasks } from "./use-home-tasks";
@@ -36,20 +40,6 @@ export type HomeDashboardProps = {
   onConfigure: () => void;
   onExpired: () => void;
 };
-
-function follow(event: MouseEvent<HTMLAnchorElement>, action: () => void) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
-  event.preventDefault();
-  action();
-}
 
 export default function HomeDashboard({
   data,
@@ -120,20 +110,6 @@ export default function HomeDashboard({
     surveys[0];
   const tasklyURL = all.find((task) => task.taskly_url)?.taskly_url;
 
-  function map(company: Company) {
-    return {
-      ...route,
-      view: "map" as const,
-      company: "",
-      focus: company.id,
-      session: company.session,
-      sessionExplicit: true,
-      q: "",
-      industries: [],
-      saved: false,
-      assigned: false,
-    };
-  }
   function row(task: HomeTask) {
     const documentID = task.document_id;
     const isAssigned = task.kind === "assigned_visit";
@@ -175,7 +151,9 @@ export default function HomeDashboard({
           {company ? (
             <TextLink
               href={routeHref({ ...route, company: company.id })}
-              onClick={(event) => follow(event, () => onSelectCompany(company))}
+              onClick={(event) =>
+                interceptLink(event, () => onSelectCompany(company))
+              }
             >
               {company.name}
             </TextLink>
@@ -195,9 +173,11 @@ export default function HomeDashboard({
         <div className="home-task-actions">
           {company && (
             <TextLink
-              href={routeHref(map(company))}
+              href={routeHref(focusedMapRoute(company))}
               onClick={(event) =>
-                follow(event, () => onRouteChange(map(company)))
+                interceptLink(event, () =>
+                  onRouteChange(focusedMapRoute(company)),
+                )
               }
               icon={<Icon name="location" size={16} />}
             >
@@ -371,7 +351,7 @@ export default function HomeDashboard({
               <TextLink
                 href={routeHref({ ...route, view: "search", company: "" })}
                 onClick={(event) =>
-                  follow(event, () =>
+                  interceptLink(event, () =>
                     onRouteChange({ view: "search", company: "" }),
                   )
                 }
@@ -388,7 +368,7 @@ export default function HomeDashboard({
                         <TextLink
                           href={routeHref({ ...route, company: company.id })}
                           onClick={(event) =>
-                            follow(event, () => onSelectCompany(company))
+                            interceptLink(event, () => onSelectCompany(company))
                           }
                         >
                           {company.name}
