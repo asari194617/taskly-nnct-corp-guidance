@@ -1,3 +1,5 @@
+import type { Company } from "./types";
+
 export type View = "home" | "search" | "schedule" | "map" | "plan" | "info";
 export type RouteState = {
   view: View;
@@ -83,4 +85,16 @@ export function routeHref(route: RouteState): string {
   if (route.saved) query.set("saved", "1");
   if (route.assigned) query.set("assigned", "1");
   return paths[route.view] + (query.size ? `?${query}` : "");
+}
+
+export function focusedMapRoute(
+  company: Pick<Company, "id" | "session">,
+): RouteState {
+  return {
+    ...defaultRoute,
+    view: "map",
+    focus: company.id,
+    session: company.session,
+    sessionExplicit: true,
+  };
 }

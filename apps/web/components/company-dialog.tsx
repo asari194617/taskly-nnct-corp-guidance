@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
 import { interceptLink } from "../lib/intercept-link";
-import { routeHref, type RouteState } from "../lib/route-state";
+import { focusedMapRoute, routeHref } from "../lib/route-state";
 import type { Company, Guidance } from "../lib/types";
 import { CompanyDetailContent } from "./company-details";
 import { Message } from "./guidance-feedback";
@@ -14,7 +14,6 @@ export default function CompanyDialog({
   error,
   saved,
   assigned,
-  route,
   onSave,
   onClose,
   onMap,
@@ -28,7 +27,6 @@ export default function CompanyDialog({
   error: string;
   saved: boolean;
   assigned: boolean;
-  route: RouteState;
   onSave: () => Promise<void>;
   onClose: () => void;
   onMap: () => void;
@@ -45,18 +43,7 @@ export default function CompanyDialog({
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
-  const mapHref = routeHref({
-    ...route,
-    view: "map",
-    company: "",
-    focus: company.id,
-    session: company.session,
-    sessionExplicit: true,
-    q: "",
-    industries: [],
-    saved: false,
-    assigned: false,
-  });
+  const mapHref = routeHref(focusedMapRoute(company));
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Native Escape dismissal is handled by onCancel; this click handler only dismisses the backdrop.
     <dialog

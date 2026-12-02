@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@openameba/spindle-ui/Button";
 import { TextButton } from "@openameba/spindle-ui/TextButton";
-import { TextLink } from "@openameba/spindle-ui/TextLink";
 import {
   api,
   APIError,
@@ -12,15 +11,12 @@ import {
   documentURL,
 } from "../lib/api";
 import {
-  defaultRoute,
-  readRoute,
+  focusedMapRoute,
   routeHref,
-  isAppPath,
   type RouteState,
   type View,
 } from "../lib/route-state";
 import type { Company, Guidance, Preferences, User } from "../lib/types";
-import { Icon, type IconName } from "./icons";
 import VenueMap from "./venue-map";
 import HeaderActions from "./header-actions";
 import HomeDashboard from "./home-dashboard";
@@ -51,7 +47,8 @@ import { Message } from "./guidance-feedback";
 import InformationView from "./information-view";
 import RosterDialog from "./roster-dialog";
 import ScheduleView from "./schedule-view";
-import { interceptLink } from "../lib/intercept-link";
+import { GuidanceBrand, GuidanceNavigation } from "./guidance-navigation";
+import { rememberLoginRoute, useGuidanceRoute } from "./use-guidance-route";
 
 const logoutIntentKey = "guidance-offline-logout";
 const resetOfflineKey = "guidance-offline-reset";
@@ -86,40 +83,6 @@ function sameProfile(first: Preferences, second: Preferences) {
   );
 }
 
-const returnKey = "guidance-return-route";
-const navigation: { id: View; title: string; short: string; icon: IconName }[] =
-  [
-    { id: "home", title: "ホーム", short: "ホーム", icon: "home" },
-    { id: "search", title: "探す", short: "探す", icon: "search" },
-    { id: "schedule", title: "スケジュール", short: "予定", icon: "calendar" },
-    { id: "map", title: "会場マップ", short: "マップ", icon: "map" },
-    {
-      id: "plan",
-      title: "気になる",
-      short: "気になる",
-      icon: "bookmark",
-    },
-  ];
-function Brand({ homeHref }: { homeHref: string }) {
-  return (
-    <a
-      className="brand"
-      href={homeHref}
-      aria-label="Taskly 企業ガイダンス ホーム"
-    >
-      {/* biome-ignore lint/performance/noImgElement: The fixed SVG logo is served unchanged from R2; this static export has no image optimization server. */}
-      <img
-        className="brand-logo"
-        src="/taskly-logo.svg"
-        width={558}
-        height={160}
-        alt="Taskly"
-      />
-      <span className="brand-caption">企業ガイダンス</span>
-    </a>
-  );
-}
-
 type BookmarkState = {
   saved: Set<string>;
   retained: Set<string>;
@@ -131,6 +94,15 @@ export default function GuidanceApp({
 }: {
   initialView?: View;
 }) {
+  const {
+    route,
+    getCurrentRoute,
+    changeRoute,
+    navigateToView,
+    findCompanies,
+    openCompany,
+    closeCompany,
+  } = useGuidanceRoute(initialView);
   const [user, setUser] = useState<User | null>(null);
   const [data, setData] = useState<Guidance | null>(null);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
@@ -156,11 +128,6 @@ export default function GuidanceApp({
   const logoutInFlight = useRef<Promise<void> | null>(null);
   const preparationRequest = useRef<AbortController | null>(null);
 
-  const [route, setRoute] = useState<RouteState>({
-    ...defaultRoute,
-    view: initialView,
-  });
-  const routeRef = useRef(route);
   const [bookmarkState, setBookmarkState] = useState<BookmarkState>(() => ({
     saved: new Set(),
     retained: new Set(),
@@ -214,77 +181,6 @@ export default function GuidanceApp({
       )
       ?.focus({ preventScroll: true });
   }, []);
-  const changeRoute = useCallback(
-    (patch: Partial<RouteState>, replace = false) => {
-      const next = {
-        ...routeRef.current,
-        ...patch,
-        ...(patch.session !== undefined && patch.sessionExplicit === undefined
-          ? { sessionExplicit: true }
-          : {}),
-      };
-      const href = routeHref(next);
-      if (href !== window.location.pathname + window.location.search) {
-        // Fresh state lets Next synchronize its canonical URL before copying
-        // its internal history flags; reusing history.state bypasses that sync.
-        if (replace) window.history.replaceState({}, "", href);
-        else window.history.pushState({}, "", href);
-      }
-      routeRef.current = next;
-      setRoute(next);
-    },
-    [],
-  );
-  useEffect(() => {
-    let target =
-      routeHref(readRoute(window.location.search, window.location.pathname)) +
-      window.location.hash;
-    try {
-      const intent = window.sessionStorage.getItem(returnKey);
-      window.sessionStorage.removeItem(returnKey);
-      if (
-        window.location.pathname === "/" &&
-        !window.location.search &&
-        intent
-      ) {
-        const intended = new URL(intent, window.location.origin);
-        if (
-          intended.origin === window.location.origin &&
-          isAppPath(intended.pathname)
-        ) {
-          target =
-            routeHref(readRoute(intended.search, intended.pathname)) +
-            intended.hash;
-        }
-      }
-    } catch {
-      /* Browsing still works when session storage is unavailable. */
-    }
-    if (
-      target !==
-      window.location.pathname + window.location.search + window.location.hash
-    ) {
-      window.history.replaceState({}, "", target);
-    }
-    const sync = () => {
-      const current = readRoute(
-        window.location.search,
-        window.location.pathname,
-      );
-      routeRef.current = current;
-      setRoute(current);
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
-  useEffect(() => {
-    const title =
-      route.view === "info"
-        ? "配布資料の案内"
-        : navigation.find((item) => item.id === route.view)?.title || "ホーム";
-    document.title = `${title} | 企業ガイダンス | Taskly`;
-  }, [route.view]);
   const clearDisplay = useCallback(
     (abortLoad = true) => {
       verifiedIdentity.current = null;
@@ -729,14 +625,12 @@ export default function GuidanceApp({
     setBusy(false);
   }
   function requireLogin(view: View = "search") {
-    setLoginRoute({ ...routeRef.current, view, company: "" });
+    setLoginRoute({ ...getCurrentRoute(), view, company: "" });
   }
-  async function startLogin(target: RouteState = routeRef.current) {
+  async function startLogin(target: RouteState = getCurrentRoute()) {
     localLogoutIntent(false);
     await setOfflineLogoutIntent(false);
-    try {
-      window.sessionStorage.setItem(returnKey, routeHref(target));
-    } catch {}
+    rememberLoginRoute(target);
     window.location.href = `${API_URL}/auth/start`;
   }
   function navigate(view: View) {
@@ -744,30 +638,7 @@ export default function GuidanceApp({
       requireLogin(view);
       return;
     }
-    changeRoute({ view, company: "" });
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
-  function openCompany(company: Company) {
-    changeRoute(
-      routeRef.current.view === "map"
-        ? { company: company.id, focus: company.id, session: company.session }
-        : { company: company.id },
-    );
-  }
-  function closeCompany() {
-    changeRoute({ company: "" }, true);
-  }
-  function mapCompany(company: Company) {
-    changeRoute({
-      view: "map",
-      company: "",
-      focus: company.id,
-      session: company.session,
-      q: "",
-      industries: [],
-      saved: false,
-      assigned: false,
-    });
+    navigateToView(view);
   }
   const ready = status === "ready" && data && user && preferences;
   const selected = data?.companies.find(
@@ -800,53 +671,7 @@ export default function GuidanceApp({
           },
     [route, eventTime.automaticSession, data?.companies],
   );
-  function menu(mobile: boolean) {
-    return (
-      <nav
-        className={mobile ? "mobile-navigation" : "desktop-navigation"}
-        aria-label={mobile ? "モバイルナビゲーション" : "メインナビゲーション"}
-      >
-        <ul>
-          {navigation.map((item) => (
-            <li
-              key={item.id}
-              data-current={route.view === item.id ? "true" : undefined}
-            >
-              <TextLink
-                href={routeHref({ ...route, view: item.id, company: "" })}
-                data-tour-target={item.id}
-                variant={route.view === item.id ? undefined : "subtle"}
-                icon={
-                  mobile ? (
-                    <Icon
-                      name={item.icon}
-                      size={23}
-                      filled={route.view === item.id}
-                    />
-                  ) : undefined
-                }
-                aria-current={route.view === item.id ? "page" : undefined}
-                onClick={(event) =>
-                  interceptLink(event, () => navigate(item.id))
-                }
-              >
-                {mobile ? item.short : item.title}
-                {item.id === "plan" && saved.size > 0 ? (
-                  <span
-                    role="status"
-                    className="saved-count"
-                    aria-label={`気になる${saved.size}件`}
-                  >
-                    {saved.size}
-                  </span>
-                ) : null}
-              </TextLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    );
-  }
+
   return (
     <OfflineProvider
       value={{
@@ -862,11 +687,17 @@ export default function GuidanceApp({
         </a>
         <header className="topbar">
           <div className="header-brand">
-            <Brand
+            <GuidanceBrand
               homeHref={routeHref({ ...route, view: "home", company: "" })}
             />
           </div>
-          {(ready || status === "signed-out") && menu(false)}
+          {(ready || status === "signed-out") && (
+            <GuidanceNavigation
+              route={route}
+              savedCount={saved.size}
+              onNavigate={navigate}
+            />
+          )}
           <div className="header-right">
             {ready && (
               <HeaderActions
@@ -877,10 +708,7 @@ export default function GuidanceApp({
                 onConfigure={() => {
                   if (!offline) setSettingNumber(true);
                 }}
-                onInformation={() => {
-                  changeRoute({ view: "info", company: "" });
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}
+                onInformation={() => navigateToView("info")}
                 onLogout={() => void logout()}
               />
             )}
@@ -1092,15 +920,7 @@ export default function GuidanceApp({
                   onConfigure={() => {
                     if (!offline) setSettingNumber(true);
                   }}
-                  onFind={() => {
-                    changeRoute({
-                      ...defaultRoute,
-                      view: "search",
-                      session: routeRef.current.session,
-                      sessionExplicit: routeRef.current.sessionExplicit,
-                    });
-                    window.scrollTo({ top: 0, behavior: "instant" });
-                  }}
+                  onFind={findCompanies}
                 />
               )}
               {route.view === "info" && (
@@ -1111,10 +931,22 @@ export default function GuidanceApp({
                 />
               )}
             </main>
-            {menu(true)}
+            <GuidanceNavigation
+              mobile
+              route={route}
+              savedCount={saved.size}
+              onNavigate={navigate}
+            />
           </>
         )}
-        {!ready && status === "signed-out" && menu(true)}
+        {!ready && status === "signed-out" && (
+          <GuidanceNavigation
+            mobile
+            route={route}
+            savedCount={saved.size}
+            onNavigate={navigate}
+          />
+        )}
         {loginRoute && !ready && (
           <LoginDialog
             onClose={() => setLoginRoute(null)}
@@ -1144,10 +976,9 @@ export default function GuidanceApp({
             error={error}
             saved={saved.has(selected.id)}
             assigned={assignedIDs.has(selected.id)}
-            route={route}
             onSave={() => toggleSave(selected)}
             onClose={closeCompany}
-            onMap={() => mapCompany(selected)}
+            onMap={() => changeRoute(focusedMapRoute(selected))}
             data={data}
             savedCompanyIds={saved}
             assignedCompanyIds={assignedIDs}

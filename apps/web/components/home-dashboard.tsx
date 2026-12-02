@@ -16,7 +16,11 @@ import type {
 import type { EventTimeState } from "../lib/event-time";
 import { formatScheduleTime } from "../lib/event-time";
 import { reconcileRecommendations } from "../lib/recommendations";
-import { routeHref, type RouteState } from "../lib/route-state";
+import {
+  focusedMapRoute,
+  routeHref,
+  type RouteState,
+} from "../lib/route-state";
 import { FavoriteButton } from "./company-details";
 import { Icon } from "./icons";
 import { useHomeTasks } from "./use-home-tasks";
@@ -106,20 +110,6 @@ export default function HomeDashboard({
     surveys[0];
   const tasklyURL = all.find((task) => task.taskly_url)?.taskly_url;
 
-  function map(company: Company) {
-    return {
-      ...route,
-      view: "map" as const,
-      company: "",
-      focus: company.id,
-      session: company.session,
-      sessionExplicit: true,
-      q: "",
-      industries: [],
-      saved: false,
-      assigned: false,
-    };
-  }
   function row(task: HomeTask) {
     const documentID = task.document_id;
     const isAssigned = task.kind === "assigned_visit";
@@ -183,9 +173,11 @@ export default function HomeDashboard({
         <div className="home-task-actions">
           {company && (
             <TextLink
-              href={routeHref(map(company))}
+              href={routeHref(focusedMapRoute(company))}
               onClick={(event) =>
-                interceptLink(event, () => onRouteChange(map(company)))
+                interceptLink(event, () =>
+                  onRouteChange(focusedMapRoute(company)),
+                )
               }
               icon={<Icon name="location" size={16} />}
             >
