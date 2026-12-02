@@ -6,10 +6,15 @@ import {
   type OfflinePack,
 } from "../lib/offline-store";
 
+export type OfflinePreparation =
+  | "preparing"
+  | "ready"
+  | "partial"
+  | "unavailable";
+
 export function useOfflineMapPreparation(authGeneration: RefObject<number>) {
-  const [offlinePreparation, setOfflinePreparation] = useState<
-    "preparing" | "ready" | "partial" | "unavailable"
-  >("preparing");
+  const [offlinePreparation, setOfflinePreparation] =
+    useState<OfflinePreparation>("preparing");
   const preparationRequest = useRef<AbortController | null>(null);
   const cancelMapPreparation = useCallback(() => {
     preparationRequest.current?.abort();

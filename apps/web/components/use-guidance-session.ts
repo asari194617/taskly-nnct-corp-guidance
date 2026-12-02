@@ -123,7 +123,7 @@ export function useGuidanceSession() {
   }, [resetOptimisticBookmarks]);
   const activatePack = useCallback(
     (pack: OfflinePack) => {
-      activeOfflineSession.current = pack?.session ?? null;
+      activeOfflineSession.current = pack.session;
       verifiedIdentity.current = pack.user;
       resetBookmarks(pack.bookmarks);
       setUser(pack.user);

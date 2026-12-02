@@ -7,6 +7,8 @@ import { guidancePreview } from "../lib/api";
 import type { PreviewCompany } from "../lib/types";
 import CompanyCardView from "./company-card";
 import CompanySearchField from "./company-search-field";
+import { Message } from "./guidance-feedback";
+import type { GuidanceStatus } from "./use-guidance-session";
 import { Icon } from "./icons";
 import "./guest-introduction.css";
 
@@ -150,5 +152,52 @@ export default function GuestIntroduction({
         </div>
       </section>
     </div>
+  );
+}
+
+export function GuidanceWelcome({
+  status,
+  error,
+  loginDisabled,
+  onRequireLogin,
+  onLogin,
+  onRetry,
+}: {
+  status: GuidanceStatus;
+  error: string;
+  loginDisabled: boolean;
+  onRequireLogin: () => void;
+  onLogin: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <main id="main" className="welcome-main">
+      <GuestIntroduction
+        enabled={status === "signed-out"}
+        onRequireLogin={onRequireLogin}
+      >
+        <div className="welcome-action">
+          {status === "loading" ? (
+            <div className="loading-line" role="status">
+              <span className="spinner" />
+              ログイン状態を確認しています
+            </div>
+          ) : (
+            <>
+              {error && <Message error>{error}</Message>}
+              {status === "signed-out" ? (
+                <Button size="large" disabled={loginDisabled} onClick={onLogin}>
+                  学校のメールアドレスでログイン
+                </Button>
+              ) : (
+                <Button size="large" onClick={onRetry}>
+                  もう一度接続する
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </GuestIntroduction>
+    </main>
   );
 }
