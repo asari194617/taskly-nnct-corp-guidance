@@ -28,6 +28,7 @@ test("the worker contains only exact public build files and deterministic revisi
     ]) {
       await mkdir(join(root, page), { recursive: true });
       await writeFile(join(root, page, "index.html"), `<html>${page}</html>`);
+      await writeFile(join(root, page, "index.txt"), `public payload ${page}`);
     }
     await writeFile(join(root, "taskly-logo.svg"), "<svg/>");
     await mkdir(join(root, "_next/static/nested"), { recursive: true });
@@ -44,6 +45,9 @@ test("the worker contains only exact public build files and deterministic revisi
         "public fixture",
       );
     await writeFile(join(root, "guidebook.pdf"), "never include");
+    await writeFile(join(root, "map", "private-notes.txt"), "never include");
+    const segment = "/map/__next.!KGd1aWRhbmNlKQ.map.__PAGE__.txt";
+    await writeFile(join(root, segment), "public segment");
     await mkdir(join(root, "wasm"));
     const wasmPath = "/wasm/venue-map-core.0123456789abcdef.wasm";
     await writeFile(
@@ -53,7 +57,11 @@ test("the worker contains only exact public build files and deterministic revisi
     const first = await generateOfflineShell(root),
       second = await generateOfflineShell(root);
     assert.equal(first.revision, second.revision);
-    assert.equal(first.assets.length, 12);
+    assert.equal(first.assets.length, 19);
+    assert.ok(first.assets.some((asset) => asset.path === segment));
+    assert.ok(
+      !first.assets.some((asset) => asset.path.endsWith("private-notes.txt")),
+    );
     assert.ok(first.assets.some((asset) => asset.path === wasmPath));
     assert.ok(
       first.assets.every(
@@ -115,6 +123,9 @@ test("emitted worker installs against canonical redirects and serves offline que
       await mkdir(join(root, page), { recursive: true });
       await writeFile(join(root, page, "index.html"), body);
       served.set(route, body);
+      const payload = `synthetic static payload ${page || "home"}`;
+      await writeFile(join(root, page, "index.txt"), payload);
+      served.set(`${route}index.txt`, payload);
     }
     await writeFile(join(root, "taskly-logo.svg"), "<svg/>");
     served.set("/taskly-logo.svg", "<svg/>");
@@ -253,6 +264,41 @@ test("emitted worker installs against canonical redirects and serves offline que
       );
       await Promise.all(waits);
     }
+    let routeResult;
+    handlers.get("fetch")({
+      request: {
+        url: `${origin}/map/index.txt?focus=AM-1&_rsc=fixture`,
+        method: "GET",
+        headers: new Headers({ RSC: "1" }),
+        mode: "cors",
+      },
+      respondWith(promise) {
+        routeResult = promise;
+      },
+    });
+    assert.equal(
+      await (await routeResult).text(),
+      served.get("/map/index.txt"),
+    );
+    for (const path of [
+      "/map/private-notes.txt?_rsc=fixture",
+      "/_next/static/app.js?q=fixture",
+    ]) {
+      handlers.get("fetch")({
+        request: {
+          url: origin + path,
+          method: "GET",
+          headers: new Headers(),
+          mode: "cors",
+        },
+        respondWith() {
+          assert.fail(
+            "Only exported route payloads are served with query strings",
+          );
+        },
+      });
+    }
+
     let wasmResult;
     handlers.get("fetch")({
       request: {

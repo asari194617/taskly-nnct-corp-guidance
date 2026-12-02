@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import GuidanceApp from "../../components/guidance-app";
+import FavoritesPage from "../../../components/guidance-pages/favorites";
 
 export const metadata: Metadata = {
   title: "気になる | 企業ガイダンス | Taskly",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <GuidanceApp initialView="plan" />;
+  return <FavoritesPage />;
 }

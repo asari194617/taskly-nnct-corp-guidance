@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import GuidanceApp from "../components/guidance-app";
+import GuidanceTestApp from "./guidance-test-app";
 import { firstVisitTourKey } from "../components/first-visit-tour";
 import { fixture, largeFixture } from "./fixtures";
 
@@ -62,7 +62,7 @@ function companyLink(name: string) {
   return within(card(name)).getByRole("link", { name });
 }
 async function ready() {
-  const mounted = render(<GuidanceApp />);
+  const mounted = render(<GuidanceTestApp />);
   await screen.findByRole("button", { name: "ユーザーメニュー" });
   return mounted;
 }
@@ -350,7 +350,7 @@ describe("authentication and private content", () => {
   it("introduces the service and Taskly sign-in without exposing private content", async () => {
     window.localStorage.removeItem(firstVisitTourKey);
     failures.set("/api/me", 401);
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
       "ログイン状態を確認しています",
     );
@@ -393,7 +393,7 @@ describe("authentication and private content", () => {
   });
   it("keeps an unauthenticated retry a normal sign-in state after a connection error", async () => {
     failures.set("/api/me", 503);
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("button", { name: "もう一度接続する" });
     failures.set("/api/me", 401);
     await userEvent.click(
@@ -427,7 +427,7 @@ describe("authentication and private content", () => {
   });
   it("retries unavailable connections without exposing the dataset", async () => {
     failures.set("/api/me", new Error("offline"));
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "保存済みの情報がありません",
     );
@@ -446,7 +446,7 @@ describe("authentication and private content", () => {
   });
   it("fails closed if preferences cannot be loaded", async () => {
     failures.set("/api/preferences", 503);
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("alert");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
@@ -906,7 +906,7 @@ describe("shareable routes and venue navigation", () => {
   it("expires the guidance session when Home discovers a revoked login", async () => {
     window.history.replaceState(null, "", "/");
     failures.set("/api/home", 401);
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("button", {
       name: "学校のメールアドレスでログイン",
     });
@@ -1261,7 +1261,7 @@ describe("shareable routes and venue navigation", () => {
       "guidance-return-route",
       "/map/?focus=AM-1&session=AM",
     );
-    const directPage = render(<GuidanceApp />);
+    const directPage = render(<GuidanceTestApp />);
     await screen.findByRole("button", { name: "ユーザーメニュー" });
     expect(locationURL().pathname).toBe("/search/");
     expect(locationURL().searchParams.get("q")).toBe("機械");

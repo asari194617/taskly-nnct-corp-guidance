@@ -13,6 +13,27 @@ export async function generateOfflineShell(root) {
     path: page ? `/${page}/` : "/",
     file: page ? `/${page}/index.html` : "/index.html",
   }));
+  // The static App Router reads these public Flight files for client
+  // navigation. Only the generated files under the known guidance routes
+  // belong to the shell.
+  for (const page of pages) {
+    const prefix = page ? `/${page}/` : "/";
+    const files = await readdir(resolve(root, page), { withFileTypes: true });
+    if (!files.some((item) => item.name === "index.txt" && item.isFile()))
+      throw new Error(`Missing static route payload: ${prefix}index.txt`);
+    for (const item of files) {
+      if (
+        item.name !== "index.txt" &&
+        !/^__next\.[A-Za-z0-9_.!-]+\.txt$/.test(item.name)
+      )
+        continue;
+      if (item.isSymbolicLink())
+        throw new Error("Offline shell symlinks are forbidden");
+      if (!item.isFile()) continue;
+      const file = `${prefix}${item.name}`;
+      paths.push({ path: file, file });
+    }
+  }
   paths.push({ path: "/taskly-logo.svg", file: "/taskly-logo.svg" });
   async function collect(directory) {
     for (const item of await readdir(directory, { withFileTypes: true })) {

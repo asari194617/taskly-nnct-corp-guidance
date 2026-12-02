@@ -4,7 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import GuidanceApp from "../components/guidance-app";
+import GuidanceTestApp from "./guidance-test-app";
 import { fixture } from "./fixtures";
 import {
   clearOfflinePack,
@@ -62,7 +62,7 @@ async function seed() {
   return requireValue(pack);
 }
 async function onlineReady() {
-  const mounted = render(<GuidanceApp />);
+  const mounted = render(<GuidanceTestApp />);
   await screen.findByRole("button", { name: "ユーザーメニュー" });
   await waitFor(() =>
     expect(availability()).toHaveAttribute("data-state", "ready"),
@@ -141,7 +141,7 @@ describe("offline application lifecycle", () => {
   it("restores a verified pack read-only after an offline reload while local navigation still works", async () => {
     await seed();
     failures.set("/api/me", new TypeError("network disconnected"));
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("heading", { name: dataset.companies[0].name });
     expect(availability()).toHaveTextContent(
       "オフライン・保存済みの情報を表示中",
@@ -163,7 +163,7 @@ describe("offline application lifecycle", () => {
   it("uses only the same verified scope when a private read loses transport", async () => {
     await seed();
     failures.set("/api/bookmarks", new TypeError("network disconnected"));
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("heading", { name: dataset.companies[0].name });
     expect(availability()).toHaveAttribute("data-offline", "true");
     expect(favorite()).toHaveAttribute("aria-pressed", "true");
@@ -175,7 +175,7 @@ describe("offline application lifecycle", () => {
     await seed();
     failures.set("/api/guidance", new TypeError("network disconnected"));
     failures.set("/api/bookmarks", 401);
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("button", {
       name: "学校のメールアドレスでログイン",
     });
@@ -197,7 +197,7 @@ describe("offline application lifecycle", () => {
         changed === "event" ? "/api/bookmarks" : "/api/guidance",
         new TypeError("network disconnected"),
       );
-      render(<GuidanceApp />);
+      render(<GuidanceTestApp />);
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "保存済みの情報がありません",
       );
@@ -313,7 +313,7 @@ describe("offline application lifecycle", () => {
           );
         }),
     );
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await waitFor(() => expect(signal).toBeDefined());
     expect(navigator.onLine).toBe(true);
     act(() => requireValue(abortBudget)());
@@ -325,7 +325,7 @@ describe("offline application lifecycle", () => {
   it("keeps writes locked after reconnect until identity and all private data refresh successfully", async () => {
     await seed();
     failures.set("/api/me", new TypeError("offline"));
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("heading", { name: dataset.companies[0].name });
     const original = requireValue(fetchMock.getMockImplementation()) as (
       input: RequestInfo | URL,
@@ -433,7 +433,7 @@ describe("offline application lifecycle", () => {
     const before = fetchMock.mock.calls.filter(([url]) =>
       String(url).endsWith("/api/me"),
     ).length;
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("button", {
       name: "学校のメールアドレスでログイン",
     });
@@ -451,7 +451,7 @@ describe("offline application lifecycle", () => {
     await seed();
     now.mockReturnValue(instant + OFFLINE_TTL - 400);
     failures.set("/api/me", new TypeError("offline"));
-    render(<GuidanceApp />);
+    render(<GuidanceTestApp />);
     await screen.findByRole("heading", { name: dataset.companies[0].name });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "保存済みの情報の有効期限が切れました",

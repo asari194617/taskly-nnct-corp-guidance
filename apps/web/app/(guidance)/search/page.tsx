@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import GuidanceApp from "../../components/guidance-app";
+import SearchPage from "../../../components/guidance-pages/search";
 
 export const metadata: Metadata = {
   title: "探す | 企業ガイダンス | Taskly",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <GuidanceApp initialView="search" />;
+  return <SearchPage />;
 }

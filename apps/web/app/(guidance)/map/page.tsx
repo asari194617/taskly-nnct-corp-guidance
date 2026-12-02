@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import GuidanceApp from "../../components/guidance-app";
+import MapPage from "../../../components/guidance-pages/map";
 
 export const metadata: Metadata = {
   title: "会場マップ | 企業ガイダンス | Taskly",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <GuidanceApp initialView="map" />;
+  return <MapPage />;
 }

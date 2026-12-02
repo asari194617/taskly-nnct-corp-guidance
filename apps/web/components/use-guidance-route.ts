@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   defaultRoute,
   isAppPath,
@@ -18,12 +25,33 @@ export function rememberLoginRoute(target: RouteState) {
   } catch {}
 }
 
-export function useGuidanceRoute(initialView: View) {
-  const [route, setRoute] = useState<RouteState>({
+export function useGuidanceRoute() {
+  const pathname = usePathname() ?? "/";
+  const router = useRouter();
+  const pageView = readRoute("", pathname).view;
+  const [route, setRoute] = useState(() => ({
     ...defaultRoute,
-    view: initialView,
-  });
+    view: pageView,
+  }));
   const routeRef = useRef(route);
+
+  const writeURL = useCallback(
+    (href: string, replace: boolean) => {
+      const target = new URL(href, window.location.origin);
+      const currentView = readRoute("", window.location.pathname).view;
+      if (readRoute("", target.pathname).view !== currentView) {
+        if (replace) router.replace(href, { scroll: false });
+        else router.push(href, { scroll: false });
+        return false;
+      }
+      // Query-only changes keep the mounted page. Next restores its own
+      // history flags from this fresh state.
+      if (replace) window.history.replaceState({}, "", href);
+      else window.history.pushState({}, "", href);
+      return true;
+    },
+    [router],
+  );
   const changeRoute = useCallback(
     (patch: Partial<RouteState>, replace = false) => {
       const next = {
@@ -34,17 +62,29 @@ export function useGuidanceRoute(initialView: View) {
           : {}),
       };
       const href = routeHref(next);
-      if (href !== window.location.pathname + window.location.search) {
-        // Fresh state lets Next synchronize its canonical URL before copying
-        // its internal history flags; reusing history.state bypasses that sync.
-        if (replace) window.history.replaceState({}, "", href);
-        else window.history.pushState({}, "", href);
-      }
+      if (
+        href !== window.location.pathname + window.location.search &&
+        !writeURL(href, replace)
+      )
+        return;
       routeRef.current = next;
       setRoute(next);
     },
-    [],
+    [writeURL],
   );
+  const sync = useCallback(() => {
+    const current = readRoute(window.location.search, window.location.pathname);
+    // Cross-page navigation commits the route and its rendered page together.
+    if (current.view !== pageView) return;
+    routeRef.current = current;
+    setRoute(current);
+  }, [pageView]);
+  useLayoutEffect(sync, [sync]);
+  useEffect(() => {
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [sync]);
+
   useEffect(() => {
     let target =
       routeHref(readRoute(window.location.search, window.location.pathname)) +
@@ -74,20 +114,9 @@ export function useGuidanceRoute(initialView: View) {
       target !==
       window.location.pathname + window.location.search + window.location.hash
     ) {
-      window.history.replaceState({}, "", target);
+      writeURL(target, true);
     }
-    const sync = () => {
-      const current = readRoute(
-        window.location.search,
-        window.location.pathname,
-      );
-      routeRef.current = current;
-      setRoute(current);
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
+  }, [writeURL]);
   useEffect(() => {
     document.title = guidancePageTitle(route.view);
   }, [route.view]);
@@ -118,6 +147,7 @@ export function useGuidanceRoute(initialView: View) {
 
   return {
     route,
+    pageIsCurrent: route.view === pageView,
     getCurrentRoute: () => routeRef.current,
     changeRoute,
     openCompany,
