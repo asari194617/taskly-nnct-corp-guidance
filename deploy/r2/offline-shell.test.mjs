@@ -197,6 +197,7 @@ test("emitted worker installs against canonical redirects and serves offline que
       setTimeout,
       clearTimeout,
       fetch,
+      async skipWaiting() {},
       addEventListener(name, handler) {
         handlers.set(name, handler);
       },

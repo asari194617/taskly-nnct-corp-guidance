@@ -16,7 +16,7 @@
 
 ## 取得・更新・配備
 
-`npm --prefix apps/web run build` は静的出力後に `deploy/r2/offline-shell.mjs` で公開資産のマニフェストとService Workerを生成します。R2への配備時はCSPを入れた最終HTMLから再生成し、JS/CSS・画面遷移用データ → HTML → Service Workerの順でアップロードします。`offline-worker.js` は `text/javascript; charset=utf-8` と `Cache-Control: no-cache`、ハッシュ付き `_next/static/` は1年間immutableです。登録時も `updateViaCache: none` を指定します。既存のR2 custom domainとURL rewriteを利用するため、新しいWorkerサービスや公開データ用バケットは不要です。
+`npm --prefix apps/web run build` は静的出力後に `deploy/r2/offline-shell.mjs` で公開資産のマニフェストとService Workerを生成します。R2への配備時はCSPを入れた最終HTMLから再生成し、JS/CSS・画面遷移用データ → HTML → Service Workerの順でアップロードします。`offline-worker.js` は `text/javascript; charset=utf-8` と `Cache-Control: no-cache`、ハッシュ付き `_next/static/` は1年間immutableです。登録時も `updateViaCache: none` を指定します。既存のR2 custom domainとURL rewriteを利用するため、新しいWorkerサービスや公開データ用バケットは不要です。 全ファイルのハッシュ検証後、Service Workerを有効化します。オンライン中は配信中の画面遷移用データを優先し、通信断やサーバー障害時に検証済みの保存データへ切り替えます。
 
 HTMLの取得先とキャッシュキーは `/`・`/search/` などの正規ページURLを使い、それぞれの出力先 `index.html` の最終バイト列でSHA-256を検証します。公開環境で302転送される `/index.html` は先行取得しません。クエリや旧URLのオフライン訪問も同じ正規キーへ対応させ、ダウンロード時の `redirect: error` は維持します。E2E用の静的サーバーも同じ302転送を返して確認します。
 

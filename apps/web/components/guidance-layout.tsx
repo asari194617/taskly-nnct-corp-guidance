@@ -150,6 +150,7 @@ export default function GuidanceLayout({ children }: { children: ReactNode }) {
           <div className="header-brand">
             <GuidanceBrand
               homeHref={routeHref({ ...route, view: "home", company: "" })}
+              onHome={() => navigateToView("home")}
             />
           </div>
           {(ready || status === "signed-out") && (

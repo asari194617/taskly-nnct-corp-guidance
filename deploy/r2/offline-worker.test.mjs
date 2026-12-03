@@ -10,6 +10,7 @@ const stampURL = `${origin}/.offline-shell-stamp`;
 const bodies = new Map([
   ["/", "<html>Public home shell</html>"],
   ["/map/", "<html>Public map shell</html>"],
+  ["/map/index.txt", "Previous public Flight payload"],
   ["/_next/static/build.js", 'console.log("synthetic public build");'],
 ]);
 const manifest = {
@@ -62,6 +63,9 @@ function harness(fetcher) {
     },
     setTimeout,
     clearTimeout,
+    async skipWaiting() {
+      scope.installCompleted = stores.get(cacheName)?.has(stampURL);
+    },
     addEventListener(name, callback) {
       listeners.set(name, callback);
     },
@@ -146,7 +150,7 @@ test("installs an exact hash-checked public shell without cookies, then activate
     cacheName,
     "unrelated-private-cache",
   ]);
-  assert.equal("skipWaiting" in h.scope, false);
+  assert.equal(h.scope.installCompleted, true);
 });
 
 test("an active worker can claim a client missed during activation", async () => {
@@ -170,6 +174,7 @@ test("failed installs never leave partial shells and verify status, opacity, and
       return response;
     });
     await assert.rejects(h.install());
+    assert.equal(h.scope.installCompleted, undefined);
     assert.deepEqual(await h.caches.keys(), []);
   }
 });
@@ -219,6 +224,43 @@ test("offline navigation normalizes only known paths while preserving query stat
     );
     await event.done();
   }
+  assert.ok(
+    [...h.stores.get(cacheName).keys()].every((key) => !key.includes("?")),
+  );
+});
+
+test("online Flight requests ignore stale payloads while offline requests use the verified shell", async () => {
+  const h = harness();
+  await h.install();
+  const route = request("/map/index.txt?focus=AM-1&_rsc=fixture", {
+    mode: "cors",
+    headers: new Headers({ RSC: "1" }),
+  });
+
+  h.scope.fetch = async (incoming) => {
+    assert.equal(incoming.url, route.url);
+    return new Response("Current public Flight payload");
+  };
+  assert.equal(
+    await (await h.emit("fetch", route).response).text(),
+    "Current public Flight payload",
+  );
+  h.scope.fetch = async () => new Response("offline", { status: 503 });
+  assert.equal(
+    await (await h.emit("fetch", route).response).text(),
+    "Previous public Flight payload",
+  );
+  h.scope.fetch = async () => {
+    throw Error("offline");
+  };
+  assert.equal(
+    await (await h.emit("fetch", route).response).text(),
+    "Previous public Flight payload",
+  );
+  await h.stamp(Date.now() - 24 * 60 * 60 * 1000);
+  assert.equal((await h.emit("fetch", route).response).type, "error");
+  h.scope.fetch = async () => new Response("missing", { status: 404 });
+  assert.equal((await h.emit("fetch", route).response).status, 404);
   assert.ok(
     [...h.stores.get(cacheName).keys()].every((key) => !key.includes("?")),
   );
