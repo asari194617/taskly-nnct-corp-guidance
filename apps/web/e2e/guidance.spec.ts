@@ -560,6 +560,42 @@ test("Taskly branding, social metadata and legacy URLs are usable before login",
   }
 });
 
+test("authenticated menu, brand and history navigation keep the same document and session", async ({
+  page,
+}) => {
+  await login(page, "routing", "/");
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      request.isNavigationRequest() ||
+      (url.origin === API && url.pathname === "/api/me")
+    )
+      requests.push(url.pathname);
+  });
+
+  const expectView = async (name: string) => {
+    await expect(
+      page.getByRole("heading", { name, level: 1, exact: true }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
+  };
+  await nav(page, "探す").click();
+  await expectView("探す");
+  await nav(page, "スケジュール").click();
+  await expectView("スケジュール");
+  await page
+    .getByRole("link", { name: "Taskly 企業ガイダンス ホーム", exact: true })
+    .click();
+  await expectView("ホーム");
+  await page.goBack();
+  await expectView("スケジュール");
+  await page.goForward();
+  await expectView("ホーム");
+  expect(requests).toEqual([]);
+});
+
 test("a visitor without a session can open and reload the sign-in page without an expiration warning", async ({
   page,
 }) => {

@@ -80,12 +80,15 @@ export function startOfflineWorker(scope, manifest) {
 
   scope.addEventListener("install", (event) => {
     event.waitUntil(
-      populate().catch(async (error) => {
-        await scope.caches.delete(cacheName);
-        throw error;
-      }),
+      populate()
+        // A verified shell must replace a worker that could serve an older
+        // router payload to a newly loaded document.
+        .then(() => scope.skipWaiting())
+        .catch(async (error) => {
+          await scope.caches.delete(cacheName);
+          throw error;
+        }),
     );
-    // A newer build waits for existing clients to close, preserving their chunks.
   });
   scope.addEventListener("activate", (event) => {
     event.waitUntil(
@@ -101,6 +104,16 @@ export function startOfflineWorker(scope, manifest) {
     if (event.data === "guidance:claim-client")
       event.waitUntil(scope.clients.claim());
   });
+  async function fetchWithDeadline(request) {
+    const controller = new AbortController();
+    const timeout = scope.setTimeout(() => controller.abort(), 4000);
+    try {
+      return await scope.fetch(request, { signal: controller.signal });
+    } finally {
+      scope.clearTimeout(timeout);
+    }
+  }
+
   scope.addEventListener("fetch", (event) => {
     const request = event.request;
     const url = new URL(request.url);
@@ -118,17 +131,23 @@ export function startOfflineWorker(scope, manifest) {
     const routePayload = url.pathname.endsWith(".txt");
     if (!route && (!assets.has(url.pathname) || (url.search && !routePayload)))
       return;
-    if (route) {
+    if (routePayload) {
+      // Flight paths are reused across builds. An active worker can outlive
+      // its build, so use the deployed response online, even on a cache hit.
+      event.respondWith(
+        (async () => {
+          const response = await fetchWithDeadline(request).catch(() => null);
+          if (response && response.status < 500) return response;
+          return (await cached(url.pathname)) ?? response ?? Response.error();
+        })(),
+      );
+    } else if (route) {
       // Only an allowlisted public HTML path is stored. Queries remain in the
       // address bar for the UI, but are never used as persistent cache keys.
       let online = false;
       const responsePromise = (async () => {
-        const controller = new AbortController();
-        const timeout = scope.setTimeout(() => controller.abort(), 4000);
         try {
-          const response = await scope.fetch(request, {
-            signal: controller.signal,
-          });
+          const response = await fetchWithDeadline(request);
           if (response.status < 500) {
             online = response.ok;
             return response;
@@ -149,8 +168,6 @@ export function startOfflineWorker(scope, manifest) {
               },
             )
           );
-        } finally {
-          scope.clearTimeout(timeout);
         }
       })();
       event.respondWith(responsePromise);

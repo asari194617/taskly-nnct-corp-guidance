@@ -16,11 +16,18 @@ const navigation: { id: View; title: string; short: string; icon: IconName }[] =
       icon: "bookmark",
     },
   ];
-export function GuidanceBrand({ homeHref }: { homeHref: string }) {
+export function GuidanceBrand({
+  homeHref,
+  onHome,
+}: {
+  homeHref: string;
+  onHome: () => void;
+}) {
   return (
     <a
       className="brand"
       href={homeHref}
+      onClick={(event) => interceptLink(event, onHome)}
       aria-label="Taskly 企業ガイダンス ホーム"
     >
       {/* biome-ignore lint/performance/noImgElement: The fixed SVG logo is served unchanged from R2; this static export has no image optimization server. */}
