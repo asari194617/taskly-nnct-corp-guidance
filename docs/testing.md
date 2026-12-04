@@ -80,6 +80,8 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 
 ブラウザー E2E は `E2E_MYSQL_PASSWORD` と `E2E_MYSQL_DATABASE` に別の使い捨て DB の接続先を指定し、`E2E_TASKLY_DIR` にレビュー済み Taskly チェックアウトのルートを指定します。MySQL アカウントには固定名 `taskly_guidance_e2e` の作成・削除権限も必要です。`npm --prefix apps/web exec -- playwright install --with-deps chromium webkit` で両ブラウザーをインストールしてから `node scripts/e2e-run.mjs` を実行すると、スクリプトが架空データの取り込み、ローカル OAuth サーバー、両サービスの Go API、Next.js 静的本番ビルドの配信を準備します。詳細な出力先はスクリプトと `apps/web/e2e` を参照してください。
 
+使い捨て MySQL が `caching_sha2_password` で認証する場合は、そのサーバーの公開鍵ファイルを `E2E_MYSQL_SERVER_PUBLIC_KEY_FILE` に指定します。CI では MySQL のサービスコンテナから `/var/lib/mysql/public_key.pem` を取得します。
+
 実 MySQL 結合テストは `TestMySQL` で始まるテストだけを選び、`internal/server` 全体の実行カバレッジを単独で測定し、80%以上を必須にします。API 全体のテストやブラウザー E2E の値を合算せず、ファイル・処理の除外も行いません。同一リポジトリと fork の PR コメントの両方で、結合テストの達成率と80%の基準を表示し、元のプロファイルを artifact に保存します。
 
 テストは実際の `SQLStore` と HTTP API を使い、PKCE ログイン、暗号化セッション・更新・失効、名簿設定の永続化と利用者分離、ホームのチェック連動・両方向解除・手動チェック保持、SQL 障害時の取り消し、資料リンク、読み込み回数制限を検証します。この独立した結合テストでは OAuth と Taskly はローカル HTTP 境界で模擬します。実際の Taskly Go API・正規の完了テーブルまで接続する検証は、別のブラウザー E2E と Taskly 側の実 MySQL テストで行い、そのカバレッジとは区別します。
