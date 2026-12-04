@@ -35,6 +35,16 @@ if (host !== "127.0.0.1")
   throw Error("The two-service E2E stack requires loopback MySQL (127.0.0.1)");
 if (!password)
   throw Error("E2E_MYSQL_PASSWORD required (disposable MySQL only)");
+const serverPublicKeyFile = process.env.E2E_MYSQL_SERVER_PUBLIC_KEY_FILE;
+const mysqlOptions = {
+  host,
+  port,
+  user,
+  password,
+  serverPublicKey: serverPublicKeyFile
+    ? await readFile(serverPublicKeyFile, "utf8")
+    : undefined,
+};
 const dsn = `${user}:${password}@tcp(${host}:${port})/${database}?parseTime=true&charset=utf8mb4&loc=UTC`;
 // The second checkout is pinned by CI to a reviewed immutable Taskly commit.
 // Importing its actual bridge and GraphQL implementation proves both services
@@ -94,12 +104,7 @@ try {
     "scripts/e2e-services.test.mjs",
     "scripts/e2e-security.test.mjs",
   ]);
-  const administrator = await mysql.createConnection({
-    host,
-    port,
-    user,
-    password,
-  });
+  const administrator = await mysql.createConnection(mysqlOptions);
   try {
     // Exact synthetic name, never accepted from arbitrary environment input.
     // Taskly's harness additionally requires an entirely empty *_e2e database.
@@ -111,10 +116,7 @@ try {
     await administrator.end();
   }
   const db = await mysql.createConnection({
-    host,
-    port,
-    user,
-    password,
+    ...mysqlOptions,
     database,
   });
   try {
