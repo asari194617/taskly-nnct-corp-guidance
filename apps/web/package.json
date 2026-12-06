@@ -23,7 +23,7 @@
   "dependencies": {
     "@openameba/spindle-tokens": "1.10.0",
     "@openameba/spindle-ui": "3.5.0",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -34,7 +34,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.13",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -47,7 +47,7 @@
     "mysql2": "^3.26.0",
     "typescript": "^7.0.2",
     "v8-to-istanbul": "^9.3.0",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.0"
   },
   "engines": {
