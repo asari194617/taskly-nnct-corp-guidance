@@ -1,5 +1,7 @@
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { encodedMap, FlattenMap } from "@jridgewell/trace-mapping";
+import convertSourceMap from "convert-source-map";
 import v8toIstanbul from "v8-to-istanbul";
 import { mergeProcessCovs } from "@bcoe/v8-coverage";
 import libCoverage from "istanbul-lib-coverage";
@@ -56,10 +58,19 @@ export default async function reportBrowserCoverage() {
   for (const entry of merged.result) {
     const path = new URL(entry.url).pathname;
     const script = resolve(root, `.${path}`);
-    // Next's Turbopack hashes the map independently from the JS filename.
-    // v8-to-istanbul resolves its sourceMappingURL relative to this disk path.
+    const source = sources.get(entry.url) || (await readFile(script, "utf8"));
+    const sourcemap = (
+      convertSourceMap.fromSource(source) ||
+      (await convertSourceMap.fromMapFileSource(source, (filename) =>
+        readFile(resolve(dirname(script), filename), "utf8"),
+      ))
+    )?.sourcemap;
     const converter = v8toIstanbul(script, 0, {
-      source: sources.get(entry.url),
+      source,
+      // v8-to-istanbul cannot consume Turbopack's indexed source maps.
+      sourceMap: sourcemap?.sections
+        ? { sourcemap: encodedMap(FlattenMap(sourcemap)) }
+        : undefined,
     });
     await converter.load();
     converter.applyCoverage(entry.functions);
