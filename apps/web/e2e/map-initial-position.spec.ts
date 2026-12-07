@@ -4,7 +4,7 @@ import { test, expect } from "./fixtures";
 const API = "http://127.0.0.1:3371";
 const UI = "http://127.0.0.1:3300";
 const objectImage =
-  /^http:\/\/127\.0\.0\.1:3373\/synthetic-guidance-documents\/floor-[ab]\.png(?:\?|$)/;
+  /^http:\/\/127\.0\.0\.1:3373\/synthetic-guidance-documents\/floor-(?:a\.png|b\.svg)(?:\?|$)/;
 
 async function login(page: Page) {
   await page.goto("/map/?session=AM");
@@ -213,6 +213,20 @@ for (const size of [
       await expect(second).toBeVisible();
       await expect(second).not.toHaveAttribute("src", previousSource ?? "");
       await expectCentered(viewport);
+      const vectorCanvas = map.locator(".venue-map-canvas[data-vector]");
+      await expect(vectorCanvas).toBeVisible();
+      const initialVectorWidth = await second.evaluate(
+        (image) => image.clientWidth,
+      );
+      await map
+        .getByRole("button", { name: "マップを拡大", exact: true })
+        .click();
+      await expect
+        .poll(() => second.evaluate((image) => image.clientWidth))
+        .toBeGreaterThan(initialVectorWidth);
+      await expect(vectorCanvas).toHaveCSS("transform", "none");
+      await reset.click();
+      await expectCentered(viewport);
       await map
         .getByRole("button", { name: "検証1階マップ", exact: true })
         .click();
@@ -237,6 +251,12 @@ for (const size of [
         await expect(reset).toHaveAccessibleDescription(
           "現在の倍率 100パーセント",
         );
+        await expectCentered(viewport);
+        await map
+          .getByRole("button", { name: "検証2階マップ", exact: true })
+          .click();
+        await expect(second).toBeVisible();
+        await expect(vectorCanvas).toBeVisible();
         await expectCentered(viewport);
         await page.goto("/map/?session=AM&focus=AM-1");
         await expect(first).toBeVisible();

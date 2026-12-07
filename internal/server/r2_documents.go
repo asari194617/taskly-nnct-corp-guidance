@@ -49,7 +49,8 @@ func newDocumentPresigner(c Config) *s3.PresignClient {
 }
 
 func allowedDocument(document Document) bool {
-	return documentIDPattern.MatchString(document.ID) && documentFilePattern.MatchString(document.FileName) && !strings.Contains(document.FileName, "..") && allowedDocumentMIME(document.MIMEType)
+	return documentIDPattern.MatchString(document.ID) && documentFilePattern.MatchString(document.FileName) && !strings.Contains(document.FileName, "..") &&
+		allowedDocumentMIME(document.MIMEType) && (document.MIMEType != "image/svg+xml" || strings.HasSuffix(document.FileName, ".svg"))
 }
 
 func (s *Server) presignDocument(ctx context.Context, document Document, method string, expiry time.Time) (string, time.Time, error) {
@@ -71,11 +72,16 @@ func (s *Server) presignDocument(ctx context.Context, document Document, method 
 		}
 		link = result.URL
 	} else {
+		disposition := "inline"
+		if document.MIMEType == "image/svg+xml" {
+			// The map uses an image element. Direct navigation downloads the SVG.
+			disposition = "attachment"
+		}
 		result, err := s.documents.PresignGetObject(ctx, &s3.GetObjectInput{
 			Bucket:                     aws.String(s.config.R2Bucket),
 			Key:                        aws.String(document.FileName),
 			ResponseContentType:        aws.String(document.MIMEType),
-			ResponseContentDisposition: aws.String(`inline; filename="` + document.ID + documentExtension(document.MIMEType) + `"`),
+			ResponseContentDisposition: aws.String(disposition + `; filename="` + document.ID + documentExtension(document.MIMEType) + `"`),
 			ResponseCacheControl:       aws.String("no-store"),
 		}, options)
 		if err != nil {

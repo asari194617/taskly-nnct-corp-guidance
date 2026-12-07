@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -118,6 +119,36 @@ func TestR2IssuanceFailsClosedAndCapsRedirectAtParentExpiry(t *testing.T) {
 	if _, _, err := s.presignDocument(context.Background(), f.documents["guide"], "GET", time.Now()); err == nil {
 		t.Fatal("expired signing deadline accepted")
 	}
+}
+
+func TestR2SignsVectorMapsForPrivateImageUse(t *testing.T) {
+	s, f, cookie, _ := signedDocumentFixture(t)
+	f.documents["guide"] = Document{ID: "guide", FileName: "test-map.svg", MIMEType: "image/svg+xml"}
+	requireStatus(t, request(s, "GET", "/api/documents/guide/url", nil, ""), 401)
+	w := request(s, "GET", "/api/documents/guide/url", cookie, s.config.UIOrigin)
+	requireStatus(t, w, 200)
+	var result struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	link, err := url.Parse(result.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link.Path != "/"+s.config.R2Bucket+"/test-map.svg" ||
+		link.Query().Get("response-content-type") != "image/svg+xml" ||
+		link.Query().Get("response-content-disposition") != `attachment; filename="guide.svg"` ||
+		link.Query().Get("response-cache-control") != "no-store" {
+		t.Fatal("unexpected SVG response metadata")
+	}
+	get := httptest.NewRequest("GET", link.String(), nil)
+	if !validTestR2Signature(get, s.config.R2AccessKeyID, s.config.R2SecretKey, time.Now()) {
+		t.Fatal("SVG signature did not verify")
+	}
+	f.documents["guide"] = Document{ID: "guide", FileName: "test-map.png", MIMEType: "image/svg+xml"}
+	requireStatus(t, request(s, "GET", "/api/documents/guide/url", cookie, ""), 404)
 }
 
 func TestR2ObjectMetadataAndConfigurationFailClosed(t *testing.T) {

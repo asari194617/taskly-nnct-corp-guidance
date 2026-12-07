@@ -46,6 +46,9 @@
   transform-origin: top left;
   will-change: transform;
 }
+.venue-map-canvas[data-vector] {
+  will-change: auto;
+}
 .venue-map-canvas > img {
   display: block;
   width: 100%;

@@ -206,8 +206,8 @@ try {
       id: "floor-b",
       title: "検証2階マップ",
       kind: "map",
-      mime_type: "image/png",
-      file_name: "floor-b.png",
+      mime_type: "image/svg+xml",
+      file_name: "floor-b.svg",
       source_page: 5,
       image_width: 100,
       image_height: 100,
@@ -381,7 +381,10 @@ try {
   await Promise.all([
     writeFile(resolve(privateDir, "guidance.json"), JSON.stringify(dataset)),
     writeFile(resolve(privateDir, "floor-a.png"), pixel),
-    writeFile(resolve(privateDir, "floor-b.png"), pixel),
+    writeFile(
+      resolve(privateDir, "floor-b.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><path fill="white" d="M0 0H100V100H0Z"/><path stroke="black" stroke-width=".25" d="M15 15H85V85H15Z M15 15L85 85"/></svg>',
+    ),
     writeFile(resolve(privateDir, "guide.pdf"), pdf),
   ]);
   await run("go", [

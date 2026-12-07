@@ -117,7 +117,7 @@ export async function startObjectStore(
   let clockOffset = 0;
   const objects = new Map([
     ["floor-a.png", "image/png"],
-    ["floor-b.png", "image/png"],
+    ["floor-b.svg", "image/svg+xml"],
     ["guide.pdf", "application/pdf"],
   ]);
   const ui = "http://127.0.0.1:3300";

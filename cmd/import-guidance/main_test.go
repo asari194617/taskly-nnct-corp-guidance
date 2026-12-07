@@ -103,6 +103,39 @@ func TestValidateDocumentRejectsSymlinkAndEmpty(t *testing.T) {
 	}
 }
 
+func TestValidateVectorMapDocuments(t *testing.T) {
+	payload, directory := fixture(t)
+	if err := os.WriteFile(filepath.Join(directory, "test-map.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var data dataset
+	if err := json.Unmarshal(payload, &data); err != nil {
+		t.Fatal(err)
+	}
+	data.Documents = append(data.Documents, document{
+		ID: "test-map", FileName: "test-map.svg", MIMEType: "image/svg+xml", Title: "Test map", Kind: "map",
+	})
+	encode := func() []byte {
+		raw, err := json.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	if _, err := validateDataset(encode(), directory); err != nil {
+		t.Fatal(err)
+	}
+	data.Documents[1].Kind = "guide"
+	if _, err := validateDataset(encode(), directory); err == nil {
+		t.Fatal("SVG accepted as a guide")
+	}
+	data.Documents[1].Kind = "map"
+	data.Documents[1].FileName = "fixture.pdf"
+	if _, err := validateDataset(encode(), directory); err == nil {
+		t.Fatal("SVG accepted with a non-SVG filename")
+	}
+}
+
 func TestImportValidatesTaskActionMetadataWithoutRequiringIt(t *testing.T) {
 	payload, directory := fixture(t)
 	var data dataset
