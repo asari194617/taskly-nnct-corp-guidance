@@ -190,7 +190,8 @@ test.describe("Map controls in a short phone viewport", () => {
     await details.getByRole("button", { name: "企業情報を閉じる" }).tap();
     await expect(details).toHaveCount(0);
     await expect(search).toBeVisible();
-    await expect(booth).toHaveCSS("background-color", unselected);
+    await expect(booth).toHaveAttribute("aria-pressed", "true");
+    await expect(booth).not.toHaveCSS("background-color", unselected);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await booth.tap();
