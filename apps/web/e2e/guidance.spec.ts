@@ -1069,6 +1069,42 @@ test.describe("Touch map preview behavior", () => {
   });
 });
 
+test("A map booth uses selected, assigned, and saved backgrounds in that order", async ({
+  page,
+}) => {
+  await page.route("**/api/bookmarks", (route) =>
+    route.fulfill({
+      json: { company_ids: ["AM-1", "AM-2"] },
+      headers: {
+        "Access-Control-Allow-Origin": UI,
+        "Access-Control-Allow-Credentials": "true",
+      },
+    }),
+  );
+  await login(page, "map", "/map/?session=AM&focus=AM-1");
+  const map = page.locator(".venue-map");
+  const assigned = map.getByRole("button", { name: /午前 ブース 1 / });
+  const saved = map.getByRole("button", { name: /午前 ブース 2 / });
+  await expect(assigned).toHaveAttribute("data-assigned", "true");
+  await expect(assigned).toHaveAttribute("data-saved", "true");
+  await expect(saved).toHaveAttribute("data-saved", "true");
+  const background = (booth: Locator) =>
+    booth.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const blue = await background(assigned);
+  const orange = await background(saved);
+  expect(orange).not.toBe("rgba(0, 0, 0, 0)");
+  expect(orange).not.toBe(blue);
+  await expect(saved).toHaveCSS("border-color", "rgb(178, 89, 37)");
+  await saved.click();
+  const green = await background(assigned);
+  expect(green).not.toBe("rgba(0, 0, 0, 0)");
+  expect(green).not.toBe(blue);
+  expect(green).not.toBe(orange);
+  await expect(assigned).toHaveCSS("border-color", "rgb(35, 123, 49)");
+  await expect(saved).toHaveCSS("background-color", blue);
+  await expect(saved).toHaveCSS("border-color", "rgb(0, 145, 255)");
+});
+
 test("Fullscreen maps keep blue selection and a non-modal company panel while map controls remain interactive", async ({
   page,
 }) => {
