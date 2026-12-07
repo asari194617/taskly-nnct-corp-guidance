@@ -3505,16 +3505,32 @@ for (const width of [320, 390, 1024, 1440]) {
         "指定企業",
         "気になる",
       ]);
-      for (const [key, color] of [
-        ["selected", "rgb(0, 145, 255)"],
-        ["assigned", "rgb(35, 123, 49)"],
-        ["saved", "rgb(104, 110, 115)"],
+      for (const [key, border, light, dark] of [
+        [
+          "selected",
+          "rgb(0, 145, 255)",
+          "rgb(214, 235, 255)",
+          "rgb(36, 71, 96)",
+        ],
+        [
+          "assigned",
+          "rgb(35, 123, 49)",
+          "rgb(201, 234, 203)",
+          "rgb(50, 99, 65)",
+        ],
+        [
+          "saved",
+          colorScheme === "dark" ? "rgb(225, 154, 97)" : "rgb(178, 89, 37)",
+          "rgb(255, 209, 173)",
+          "rgb(121, 70, 40)",
+        ],
       ]) {
-        expect(
-          await legend
-            .locator(`[data-key="${key}"]`)
-            .evaluate((node) => getComputedStyle(node).borderColor),
-        ).toBe(color);
+        const swatch = legend.locator(`[data-key="${key}"]`);
+        await expect(swatch).toHaveCSS("border-color", border);
+        await expect(swatch).toHaveCSS(
+          "background-color",
+          colorScheme === "dark" ? dark : light,
+        );
       }
       for (const control of controls) await expectUnobstructed(control);
       await legendToggle.click();
