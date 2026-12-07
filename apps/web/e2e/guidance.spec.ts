@@ -1097,6 +1097,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   await expect(zoom).toHaveAccessibleDescription("現在の倍率 100パーセント");
   await expect(first).toHaveAttribute("data-assigned", "true");
   const image = full.getByRole("img", { name: "検証1階マップ", exact: true });
+  const selectedBackgrounds = new Map<string, string>();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.mouse.move(0, 0);
@@ -1130,6 +1131,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(selectedStyle.outline).toBe("none");
     expect(selectedStyle.shadow).toBe("none");
     expect(selectedStyle.background).not.toBe("rgba(0, 0, 0, 0)");
+    selectedBackgrounds.set(colorScheme, selectedStyle.background);
     await second.hover();
     expect(
       await second.evaluate((node) => getComputedStyle(node).backgroundColor),
@@ -1228,8 +1230,17 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   ).toBeFocused();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
+    const selectedBackground = requireValue(
+      selectedBackgrounds.get(colorScheme),
+    );
+    const assignedBackground = await first.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    );
     await expect(first).toHaveCSS("border-color", "rgb(35, 123, 49)");
+    expect(assignedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(assignedBackground).not.toBe(selectedBackground);
     await expect(second).toHaveCSS("border-color", "rgb(0, 145, 255)");
+    await expect(second).toHaveCSS("background-color", selectedBackground);
   }
   await page.emulateMedia({ colorScheme: "light" });
   expect(new URL(page.url()).searchParams.get("focus")).toBe("AM-2");
