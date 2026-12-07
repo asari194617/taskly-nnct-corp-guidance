@@ -30,13 +30,13 @@ R2_SECRET_ACCESS_KEY=<bucket-scoped-read-only-secret>
 
 元PDFの抽出と検証は、引き続きGit外の非公開ディレクトリで行います。各文書をアップロードするときは、次のメタデータを設定します。
 
-| 項目                | 設定                                                            |
-| ------------------- | --------------------------------------------------------------- |
-| Content-Type        | 文書の `mime_type`。PDFは `application/pdf`、地図は `image/svg+xml` または `image/png` |
+| 項目                | 設定                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| Content-Type        | 文書の `mime_type`。PDFは `application/pdf`、地図は `image/svg+xml` または `image/png`  |
 | Content-Disposition | SVGは `attachment; filename="<file_name>"`、それ以外は `inline; filename="<file_name>"` |
-| Cache-Control       | `no-store`                                                      |
+| Cache-Control       | `no-store`                                                                              |
 
-[R2のオブジェクトAPI](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/objects/)またはS3互換APIを利用できます。Cloudflare CLIは `cf r2 buckets objects` で管理できます。CLIに必要なHTTPメタデータの指定がない場合は、REST APIのアップロードリクエストへ上記ヘッダーを付けます。
+[R2のオブジェクトAPI](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/objects/)またはS3互換APIを利用できます。Cloudflare CLIは `cf r2 objects` で管理できます。CLIに必要なHTTPメタデータの指定がない場合は、REST APIのアップロードリクエストへ上記ヘッダーを付けます。
 
 アップロード後は、管理者権限で全オブジェクトを読み戻し、元ファイルとのSHA-256一致・MIME・Content-Disposition・no-storeを確認します。抽出JSONや学生データがバケットに含まれていないことも確認します。
 
