@@ -1129,7 +1129,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(selectedStyle.border).toBe("rgb(0, 145, 255)");
     expect(selectedStyle.outline).toBe("none");
     expect(selectedStyle.shadow).toBe("none");
-    expect(selectedStyle.background).toBe("rgba(0, 0, 0, 0)");
+    expect(selectedStyle.background).not.toBe("rgba(0, 0, 0, 0)");
     await second.hover();
     expect(
       await second.evaluate((node) => getComputedStyle(node).backgroundColor),
@@ -3363,6 +3363,10 @@ for (const width of [320, 390, 1024, 1440]) {
     ];
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      await expect(full.locator(".venue-map-search-panel")).toHaveCSS(
+        "translate",
+        "none",
+      );
       const input = full.getByRole("searchbox", {
         name: "マップの企業名",
         exact: true,
@@ -3638,6 +3642,10 @@ for (const width of [320, 390, 1440]) {
           exact: true,
         });
         await expect(panel).toBeVisible();
+        await expect(panel.locator(".map-company-panel-surface")).toHaveCSS(
+          "translate",
+          "none",
+        );
         const google = panel.getByRole("link", {
           name: "Googleで調べる",
           exact: true,

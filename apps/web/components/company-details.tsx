@@ -191,26 +191,28 @@ export function MapCompanyPanel({
         }
       }}
     >
-      <div className="map-company-panel-inner">
-        <CompanyDetailContent
-          company={company}
-          saved={saved}
-          assigned={assigned}
-          onSave={onSave}
-          titleId="map-company-title"
-          notification={notification}
-          headingRef={heading}
-        />
-      </div>
-      <div className="map-company-close">
-        <IconButton
-          size="small"
-          variant="neutral"
-          aria-label="企業情報を閉じる"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </IconButton>
+      <div className="map-company-panel-surface">
+        <div className="map-company-panel-inner">
+          <CompanyDetailContent
+            company={company}
+            saved={saved}
+            assigned={assigned}
+            onSave={onSave}
+            titleId="map-company-title"
+            notification={notification}
+            headingRef={heading}
+          />
+        </div>
+        <div className="map-company-close">
+          <IconButton
+            size="small"
+            variant="neutral"
+            aria-label="企業情報を閉じる"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </IconButton>
+        </div>
       </div>
     </section>
   );

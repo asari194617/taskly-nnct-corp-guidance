@@ -644,6 +644,7 @@ html:has(.first-visit-tour) {
   overflow-wrap: anywhere;
 }
 .map-company-panel {
+  --map-detail-enter-from: calc(100% + var(--map-edge, 16px)) 0;
   position: absolute;
   z-index: 4;
   top: var(--map-edge, 16px);
@@ -656,13 +657,36 @@ html:has(.first-visit-tour) {
     var(--map-controls-height, 200px) -
     84px
   );
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  border-radius: 16px;
+  pointer-events: none;
+}
+.map-company-panel-surface {
+  position: relative;
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-border-low-emphasis);
-  border-radius: 16px;
+  border-radius: inherit;
   background: var(--color-surface-primary);
   color: var(--color-text-high-emphasis);
   box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-company-panel-surface {
+    animation: map-detail-enter 260ms cubic-bezier(0.2, 0.7, 0.25, 1);
+  }
+}
+@keyframes map-detail-enter {
+  from {
+    translate: var(--map-detail-enter-from);
+    opacity: 0.65;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
 }
 .map-company-panel-inner {
   display: grid;
@@ -741,6 +765,7 @@ html:has(.first-visit-tour) {
 }
 @media (max-width: 1023px) {
   .map-company-panel {
+    --map-detail-enter-from: 0 100%;
     top: auto;
     right: 0;
     bottom: 0;
@@ -749,6 +774,8 @@ html:has(.first-visit-tour) {
     height: 40%;
     max-height: 40%;
     border-radius: 16px 16px 0 0;
+  }
+  .map-company-panel-surface {
     border-bottom: 0;
   }
 }

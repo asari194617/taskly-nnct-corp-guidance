@@ -799,6 +799,7 @@ export default function VenueMap({
           element.scrollTop += selected.bottom - bounds.bottom + padding;
       };
       const obstacles = overlays
+        .filter((overlay) => !overlay.inert)
         .map((overlay) => overlay.getBoundingClientRect())
         .filter((rect) => rect.width > 0 && rect.height > 0);
       const intersects = (left: number, top: number, obstacle: DOMRect) =>
@@ -999,7 +1000,10 @@ export default function VenueMap({
       {current ? (
         <>
           {!embedded && (
-            <div className="venue-map-search-panel venue-map-floating">
+            <div
+              className="venue-map-search-panel venue-map-floating"
+              inert={panelOpen}
+            >
               <label className="sr-only" htmlFor={`${componentId}-search`}>
                 マップの企業名
               </label>
@@ -1068,6 +1072,7 @@ export default function VenueMap({
               className="venue-map-sheet venue-map-floating"
               id={`${componentId}-filters`}
               aria-label="マップの絞り込み"
+              inert={panelOpen}
             >
               <div className="venue-map-sheet-heading">
                 <h2>絞り込み</h2>
@@ -1115,6 +1120,7 @@ export default function VenueMap({
               className="venue-map-sheet venue-map-floating"
               id={`${componentId}-results`}
               aria-label="表示中の一覧"
+              inert={panelOpen}
             >
               <div className="venue-map-sheet-heading">
                 <h2>一覧（{matching.length}社）</h2>
