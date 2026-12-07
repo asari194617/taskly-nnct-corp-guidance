@@ -1121,14 +1121,14 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
       const style = getComputedStyle(node);
       return {
         border: style.borderColor,
-        outline: style.outlineColor,
+        outline: style.outlineStyle,
         shadow: style.boxShadow,
         background: style.backgroundColor,
       };
     });
     expect(selectedStyle.border).toBe("rgb(0, 145, 255)");
-    expect(selectedStyle.outline).toBe("rgb(0, 145, 255)");
-    expect(selectedStyle.shadow).toContain("rgb(0, 145, 255)");
+    expect(selectedStyle.outline).toBe("none");
+    expect(selectedStyle.shadow).toBe("none");
     expect(selectedStyle.background).toBe("rgba(0, 0, 0, 0)");
     await second.hover();
     expect(
@@ -1228,12 +1228,8 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   ).toBeFocused();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    expect(
-      await first.evaluate((node) => getComputedStyle(node).boxShadow),
-    ).toContain("rgb(35, 123, 49)");
-    expect(
-      await second.evaluate((node) => getComputedStyle(node).outlineColor),
-    ).toBe("rgb(0, 145, 255)");
+    await expect(first).toHaveCSS("border-color", "rgb(35, 123, 49)");
+    await expect(second).toHaveCSS("border-color", "rgb(0, 145, 255)");
   }
   await page.emulateMedia({ colorScheme: "light" });
   expect(new URL(page.url()).searchParams.get("focus")).toBe("AM-2");

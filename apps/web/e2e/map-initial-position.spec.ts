@@ -234,6 +234,9 @@ for (const size of [
       const initialVectorWidth = await second.evaluate(
         (image) => image.clientWidth,
       );
+      const entrance = map.getByText("検証用の入口", { exact: true });
+      await expect(entrance).toBeVisible();
+      const labelWidth = (await entrance.boundingBox())?.width;
       await map
         .getByRole("button", { name: "マップを拡大", exact: true })
         .click();
@@ -241,10 +244,13 @@ for (const size of [
         .poll(() => second.evaluate((image) => image.clientWidth))
         .toBeGreaterThan(initialVectorWidth);
       await expect(vectorCanvas).toHaveCSS("transform", "none");
+      expect((await entrance.boundingBox())?.width).toBeCloseTo(
+        labelWidth ?? 0,
+      );
       await reset.click();
       await expectCentered(viewport);
       await map
-        .getByRole("button", { name: "検証1階マップ", exact: true })
+        .getByRole("button", { name: "階段で検証1階マップへ移動", exact: true })
         .click();
       await expect(first).toBeVisible();
       await expectCentered(viewport);
@@ -272,6 +278,13 @@ for (const size of [
           .getByRole("button", { name: "検証2階マップ", exact: true })
           .click();
         await expect(second).toBeVisible();
+        await expect(entrance).toBeVisible();
+        await expect(
+          map.getByRole("button", {
+            name: "階段で検証1階マップへ移動",
+            exact: true,
+          }),
+        ).toBeVisible();
         await expect(vectorCanvas).toBeVisible();
         await expect(map).toHaveAttribute("data-themed", "true");
         await expectCentered(viewport);
@@ -286,6 +299,8 @@ for (const size of [
           exact: true,
         });
         await expect(selected).toHaveAttribute("data-selected", "true");
+        await expect(selected).toHaveCSS("box-shadow", "none");
+        await expect(selected).toHaveCSS("outline-style", "none");
         await expect(selected).toBeInViewport({ ratio: 1 });
         expect(
           await selected.evaluate((button) => {

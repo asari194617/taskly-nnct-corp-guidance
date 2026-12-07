@@ -34,6 +34,15 @@ export type BoothBounds = {
   width: number;
   height: number;
 };
+export type MapLabel = {
+  x: number;
+  y: number;
+  text?: string;
+  icon?: "bag" | "desk" | "door" | "stairs" | "toilet" | "meal";
+  align?: "left" | "right" | "below";
+  emphasis?: "warning";
+  target_floor?: string;
+};
 export type Preferences = {
   roster_number: number | null;
   department: string;
@@ -49,6 +58,7 @@ export type Document = {
   url: string;
   booths?: BoothBounds[];
   map_legend?: string[];
+  map_labels?: MapLabel[];
   image_width?: number;
   image_height?: number;
 };

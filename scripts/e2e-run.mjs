@@ -212,6 +212,10 @@ try {
       image_width: 100,
       image_height: 100,
       map_legend: ["rest", "access", "restricted"],
+      map_labels: [
+        { x: 0.42, y: 0.55, text: "検証用の入口", icon: "door" },
+        { x: 0.6, y: 0.45, icon: "stairs", target_floor: "floor-a" },
+      ],
     },
     {
       id: "guide",

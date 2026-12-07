@@ -117,6 +117,65 @@ beforeEach(() => {
 });
 
 describe("interactive private venue map", () => {
+  it("renders facility labels and opens the connected floor via the stairs", async () => {
+    const options = props();
+    render(
+      <VenueMap
+        {...options}
+        documents={[
+          {
+            ...documents[0],
+            mime_type: "image/svg+xml",
+            map_labels: [
+              { x: 0.1, y: 0.3, text: "倉庫" },
+              { x: 0.2, y: 0.3, text: "正面入口", icon: "door", align: "left" },
+              { x: 0.5, y: 0.5, icon: "stairs", target_floor: "lunch" },
+              { x: -1, y: 0.5, text: "図面外" },
+            ],
+          },
+          {
+            ...documents[1],
+            mime_type: "image/svg+xml",
+            map_labels: [
+              { x: 0.5, y: 0.5, icon: "stairs", target_floor: "arena" },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(await screen.findByText("正面入口")).toHaveAttribute(
+      "data-align",
+      "left",
+    );
+    expect(screen.getByText("倉庫")).toHaveStyle({ left: "10%", top: "30%" });
+    expect(screen.queryByText("図面外")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: /午前 ブース 1/ })).getByText(
+        "1",
+      ),
+    ).toBeInTheDocument();
+    const zoom = screen.getByRole("button", { name: "マップを拡大" });
+    await userEvent.click(zoom);
+    const stairs = screen.getByRole("button", {
+      name: "階段で検証2階マップへ移動",
+    });
+    stairs.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("img", { name: "検証2階マップ" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "操作できる会場マップ" }),
+    ).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "マップの表示をリセット" }),
+    ).toHaveAccessibleDescription("現在の倍率 125パーセント");
+    await userEvent.click(
+      screen.getByRole("button", { name: "階段で検証1階マップへ移動" }),
+    );
+    expect(await screen.findByText("正面入口")).toBeInTheDocument();
+  });
+
   it("loads a signed image and opens the correct session's company from its booth", async () => {
     const options = props();
     render(<VenueMap {...options} />);

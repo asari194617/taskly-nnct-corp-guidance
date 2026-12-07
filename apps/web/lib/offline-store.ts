@@ -2,6 +2,7 @@ import type {
   Guidance,
   HomeTask,
   HomeTasksResponse,
+  MapLabel,
   Preferences,
   User,
 } from "./types";
@@ -79,6 +80,34 @@ function optional<T>(
 ): T | undefined {
   return value === undefined ? undefined : parse(value);
 }
+function mapLabel(value: unknown): MapLabel {
+  const label = object(value);
+  const { icon, align, emphasis } = label;
+  if (
+    (icon !== undefined &&
+      icon !== "bag" &&
+      icon !== "desk" &&
+      icon !== "door" &&
+      icon !== "stairs" &&
+      icon !== "toilet" &&
+      icon !== "meal") ||
+    (align !== undefined &&
+      align !== "left" &&
+      align !== "right" &&
+      align !== "below") ||
+    (emphasis !== undefined && emphasis !== "warning")
+  )
+    throw Error();
+  return {
+    x: number(label.x),
+    y: number(label.y),
+    text: optional(label.text, text),
+    icon,
+    align,
+    emphasis,
+    target_floor: optional(label.target_floor, text),
+  };
+}
 function preferences(value: unknown): Preferences {
   const input = object(value);
   return {
@@ -150,6 +179,9 @@ function guidance(value: unknown): Guidance {
         image_width: optional(document.image_width, number),
         image_height: optional(document.image_height, number),
         map_legend: optional(document.map_legend, (value) => list(value, text)),
+        map_labels: optional(document.map_labels, (value) =>
+          list(value, mapLabel),
+        ),
         booths: optional(document.booths, (value) =>
           list(value, (value) => {
             const booth = object(value);

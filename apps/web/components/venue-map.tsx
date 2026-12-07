@@ -26,6 +26,7 @@ import { readOfflineMap, saveOfflineMap } from "../lib/offline-store";
 import "./venue-map.css";
 import IndustryChips from "./industry-chips";
 import MapBoothTour from "./map-booth-tour";
+import VenueMapLabels from "./venue-map-labels";
 import { javascriptGeometry, loadMapGeometry } from "../lib/map-geometry";
 
 type Booth = {
@@ -422,6 +423,8 @@ export default function VenueMap({
   }
   const current = images.find((item) => item.id === floor);
   const vector = current?.mime_type === "image/svg+xml";
+  const mapLabels = vector ? current.map_labels : undefined;
+  const layered = mapLabels !== undefined;
   const mapLegend = useMemo(
     () =>
       vector
@@ -952,7 +955,13 @@ export default function VenueMap({
             }}
             onClick={() => company && onSelectCompany(company)}
           >
-            <span className="sr-only">{company?.name || "出展なし"}</span>
+            {layered ? (
+              <span className="venue-map-booth-number" aria-hidden="true">
+                {booth.booth}
+              </span>
+            ) : (
+              <span className="sr-only">{company?.name || "出展なし"}</span>
+            )}
           </button>
         );
       }),
@@ -968,6 +977,7 @@ export default function VenueMap({
       matchedIds,
       onSelectCompany,
       movePreview,
+      layered,
     ],
   );
 
@@ -1300,6 +1310,7 @@ export default function VenueMap({
                 <div
                   className="venue-map-canvas"
                   data-vector={vector || undefined}
+                  data-layered={layered || undefined}
                   style={{
                     width: (vector ? boardWidth : fittedWidth) || "100%",
                     // Size the vector drawing at the visible zoom so the browser
@@ -1328,6 +1339,16 @@ export default function VenueMap({
                     }}
                   />
                   {boothElements}
+                  {mapLabels && loadedSource.current?.floor === floor && (
+                    <VenueMapLabels
+                      labels={mapLabels}
+                      floors={images}
+                      changeFloor={(id) => {
+                        viewport.current?.focus({ preventScroll: true });
+                        setFloor(id);
+                      }}
+                    />
+                  )}
                 </div>
               </div>
             ) : (
