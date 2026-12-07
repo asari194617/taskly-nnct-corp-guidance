@@ -48,7 +48,10 @@ class TestStaticSVG(unittest.TestCase):
                     {"role": "walkway", "points": [[0, 0], [40, 0], [40, 20]]},
                     {"role": "facility", "points": [[5, 5], [10, 5], [10, 15]]},
                 ],
-                "label_covers": [{"bounds": [10, 7, 4, 2], "role": "facility"}],
+                "label_covers": [
+                    {"bounds": [10, 7, 4, 2], "role": "facility"},
+                    {"bounds": [2, 2, 4, 2], "role": "land"},
+                ],
                 "booth_blocks": [[4, 4, 7, 8]],
                 "booths": [{"number": 34, "bounds": [5, 5, 4, 5]}],
                 "places": [
@@ -72,6 +75,10 @@ class TestStaticSVG(unittest.TestCase):
         self.assertEqual(
             area_group.findall(f"{SVG}polygon")[1].attrib["points"], "5,5 10,5 10,15"
         )
+        overlay = root.findall(f"{SVG}g")[1]
+        label_cover = overlay.findall(f"{SVG}rect")[1]
+        self.assertEqual(label_cover.attrib["fill"], "var(--map-land)")
+        self.assertEqual(label_cover.attrib["x"], "2")
         self.assertEqual(
             [label.text for label in root.findall(f".//{SVG}text")],
             ["34", "試験 <受付>"],

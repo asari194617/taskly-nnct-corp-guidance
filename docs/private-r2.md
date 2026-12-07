@@ -53,7 +53,7 @@ SVGは文字をパスに変換し、埋め込み画像や外部参照を含む�
 
 - `areas: [{role, points}]` は通路・施設・立ち入り不可の面です。roleは `walkway`、`facility`、`restricted`、`access-area`、`service-area`、`rest-area`。pointsは多角形の頂点です。
 - `places: [{icon, at, label?, side?}]` は地図に表示する目印です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`。atは中心座標、sideは文字の位置（`right`、`left`、`below`）です。
-- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は再描画する旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、roleは面と同じ指定です。
+- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、roleには面と同じ指定、または図面の地色を使う `land` を指定できます。
 
 ブース番号と目印の位置を原本と照合し、ライト・ダークの両方で表示を確認します。地図には表示する凡例を `map_legend` 配列で登録します。凡例のキーは `booth`、`reception`、`access`、`rest`、`restricted` です。区画の座標や生成したSVGは非公開で管理します。
 

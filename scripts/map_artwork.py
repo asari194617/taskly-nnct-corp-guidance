@@ -60,6 +60,7 @@ AREAS = {
     "service-area",
     "rest-area",
 }
+LABEL_BACKGROUNDS = AREAS | {"land"}
 LABEL_ALIGN = {
     "right": (19, 6, "start"),
     "left": (-19, 6, "end"),
@@ -154,7 +155,7 @@ def color_artwork(root, config, namespace):
     overlay = element(root, "g", transform=surface.get("transform"))
     for cover in config.get("label_covers", []):
         role = cover["role"]
-        if role not in AREAS:
+        if role not in LABEL_BACKGROUNDS:
             raise ValueError("Invalid map label background")
         box(overlay, cover["bounds"], fill=f"var(--map-{role})")
     for bounds in config.get("booth_blocks", []):
