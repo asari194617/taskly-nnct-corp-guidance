@@ -200,7 +200,7 @@ func (s *Server) redirectDocument(w http.ResponseWriter, r *http.Request, expiry
 	http.Redirect(w, r, link, http.StatusFound)
 }
 func allowedDocumentMIME(v string) bool {
-	return v == "image/png" || v == "image/jpeg" || v == "application/pdf"
+	return v == "image/png" || v == "image/jpeg" || v == "image/svg+xml" || v == "application/pdf"
 }
 func documentExtension(v string) string {
 	switch v {
@@ -208,6 +208,8 @@ func documentExtension(v string) string {
 		return ".png"
 	case "image/jpeg":
 		return ".jpg"
+	case "image/svg+xml":
+		return ".svg"
 	default:
 		return ".pdf"
 	}

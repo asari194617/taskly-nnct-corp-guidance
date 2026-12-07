@@ -1,6 +1,6 @@
 # 配布資料の非公開R2ストレージ
 
-配布PDFと地図画像は、UI用バケットとは別の非公開R2バケットへ格納します。企業情報・学生別割り当て・抽出JSON・DBダンプはアップロードしません。アップロード対象は私有 `guidance.json` の `documents` に登録された文書だけです。
+配布PDFと地図画像は、UI用バケットとは別の非公開R2バケットへ格納します。企業情報・学生別割り当て・抽出JSON・DBダンプはアップロードしません。配信対象は私有 `guidance.json` の `documents` に登録された文書だけです。
 
 ## バケットと権限
 
@@ -30,15 +30,24 @@ R2_SECRET_ACCESS_KEY=<bucket-scoped-read-only-secret>
 
 元PDFの抽出と検証は、引き続きGit外の非公開ディレクトリで行います。各文書をアップロードするときは、次のメタデータを設定します。
 
-| 項目                | 設定                                                            |
-| ------------------- | --------------------------------------------------------------- |
-| Content-Type        | 文書の `mime_type`。PDFは `application/pdf`、地図は `image/png` |
-| Content-Disposition | `inline; filename="<file_name>"`                                |
-| Cache-Control       | `no-store`                                                      |
+| 項目                | 設定                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| Content-Type        | 文書の `mime_type`。PDFは `application/pdf`、地図は `image/svg+xml` または `image/png`  |
+| Content-Disposition | SVGは `attachment; filename="<file_name>"`、それ以外は `inline; filename="<file_name>"` |
+| Cache-Control       | `no-store`                                                                              |
 
-[R2のオブジェクトAPI](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/objects/)またはS3互換APIを利用できます。Cloudflare CLIは `cf r2 buckets objects` で管理できます。CLIに必要なHTTPメタデータの指定がない場合は、REST APIのアップロードリクエストへ上記ヘッダーを付けます。
+[R2のオブジェクトAPI](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/objects/)またはS3互換APIを利用できます。Cloudflare CLIは `cf r2 objects` で管理できます。CLIに必要なHTTPメタデータの指定がない場合は、REST APIのアップロードリクエストへ上記ヘッダーを付けます。
 
-アップロード後は、管理者権限で全オブジェクトを読み戻し、元ファイルとのSHA-256一致・MIME・inline指定・no-storeを確認します。バケット一覧が文書の許可リストと一致し、抽出JSONや学生データが含まれていないことも確認します。
+アップロード後は、管理者権限で全オブジェクトを読み戻し、元ファイルとのSHA-256一致・MIME・Content-Disposition・no-storeを確認します。抽出JSONや学生データがバケットに含まれていないことも確認します。
+
+既存の地図PDFがベクターで作成されている場合は、管理用の環境でSVGを作成できます。PyMuPDFをインストールし、私有データのディレクトリを出力先に指定してください。
+
+```sh
+python -m pip install 'PyMuPDF==2.2'
+python scripts/export_map_svg.py /path/to/guidebook.pdf /private/path/arena-map.svg --page 12 --rotate 90
+```
+
+SVGは文字をパスに変換し、埋め込み画像や外部参照を含む出力を拒否します。元の地図画像と向き・全体の縦横比・ブース座標の一致を確認します。SVGを新しいキーへアップロードし、地図の `id` とブース座標を維持したまま、文書一覧と許可リストのキー・MIMEを一緒に更新します。SVGを配信できるAPIを先に配備し、旧画像は切り戻しに備えて保持します。SVGはブラウザーで画像要素として読み込み、拡大後の表示サイズで描画します。
 
 ## CORS
 

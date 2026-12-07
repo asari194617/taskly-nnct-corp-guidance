@@ -46,7 +46,10 @@ test("Mobile Safari restores native IndexedDB snapshots and map image bytes thro
     expect(restored.maps).toHaveLength(2);
     expect(
       restored.maps.every(
-        (map) => map.isArrayBuffer && map.type === "image/png" && map.size > 0,
+        (map) =>
+          map.isArrayBuffer &&
+          map.type === (map.id === "floor-b" ? "image/svg+xml" : "image/png") &&
+          map.size > 0,
       ),
     ).toBe(true);
     await expectNoPrivateStorageURLs(page);

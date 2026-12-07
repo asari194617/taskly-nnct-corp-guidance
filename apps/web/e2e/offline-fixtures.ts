@@ -224,7 +224,8 @@ export async function waitForOfflinePack(page: Page, roster = 7) {
         maps.every(
           (map) =>
             map.isArrayBuffer &&
-            map.type === "image/png" &&
+            map.type ===
+              (map.id === "floor-b" ? "image/svg+xml" : "image/png") &&
             map.size > 0 &&
             map.scope === active.pack.session.scope &&
             map.dataset === active.dataset,

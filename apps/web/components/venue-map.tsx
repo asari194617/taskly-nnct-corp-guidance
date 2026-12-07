@@ -414,6 +414,7 @@ export default function VenueMap({
     if (!point) setDragging(false);
   }
   const current = images.find((item) => item.id === floor);
+  const vector = current?.mime_type === "image/svg+xml";
   const previewCompany = companies.find((item) => item.id === previewCompanyId);
   const imageWidth = current?.image_width || imageSize?.width || 0;
   const imageHeight = current?.image_height || imageSize?.height || 0;
@@ -1272,9 +1273,12 @@ export default function VenueMap({
               >
                 <div
                   className="venue-map-canvas"
+                  data-vector={vector || undefined}
                   style={{
-                    width: fittedWidth ? `${fittedWidth}px` : "100%",
-                    transform: `scale(${zoom / 100})`,
+                    width: (vector ? boardWidth : fittedWidth) || "100%",
+                    // Size the vector drawing at the visible zoom so the browser
+                    // paints its paths there, without scaling a composited bitmap.
+                    transform: vector ? undefined : `scale(${zoom / 100})`,
                   }}
                 >
                   {/* biome-ignore lint/performance/noImgElement: Static export displays authenticated presigned R2/blob map images directly; an image optimizer cannot authenticate or preserve this offline source. */}

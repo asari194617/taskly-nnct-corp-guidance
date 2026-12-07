@@ -27,6 +27,7 @@ type document struct {
 	FileName string `json:"file_name"`
 	MIMEType string `json:"mime_type"`
 	Title    string `json:"title"`
+	Kind     string `json:"kind"`
 }
 
 type dataset struct {
@@ -127,7 +128,8 @@ func validateDataset(payload []byte, directory string) (*dataset, error) {
 		}
 		documentIDs[doc.ID] = true
 		documentMIMEs[doc.ID] = doc.MIMEType
-		if doc.MIMEType != "application/pdf" && doc.MIMEType != "image/png" {
+		if doc.MIMEType != "application/pdf" && doc.MIMEType != "image/png" &&
+			!(doc.MIMEType == "image/svg+xml" && doc.Kind == "map" && strings.HasSuffix(doc.FileName, ".svg")) {
 			return nil, errors.New("unsupported document type")
 		}
 		info, err := os.Lstat(filepath.Join(directory, doc.FileName))
