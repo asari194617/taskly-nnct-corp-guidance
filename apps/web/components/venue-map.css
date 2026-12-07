@@ -158,9 +158,11 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 3px var(--map-walkway);
 }
-.venue-map-label[data-warning] {
-  white-space: pre-line;
+.venue-map-label {
+  white-space: pre;
   text-align: center;
+}
+.venue-map-label[data-warning] {
   font-weight: 700;
 }
 .venue-map-marker {
