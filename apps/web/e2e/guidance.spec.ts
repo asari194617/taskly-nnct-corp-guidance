@@ -280,8 +280,27 @@ async function renderedMapPixels(page: Page, image: Locator) {
           1,
         ).data,
       ).slice(0, 3);
-    return { paper: at(0.85, 0.75), numeral: at(0.65, 0.2) };
+    return {
+      paper: at(0.85, 0.75),
+      selectedFill: at(0.13, 0.2),
+      selectedNumeral: at(0.2, 0.2),
+      otherFill: at(0.58, 0.2),
+      otherNumeral: at(0.65, 0.2),
+    };
   }, Array.from(screenshot));
+}
+
+function mapPixelContrast(first: number[], second: number[]) {
+  const luminance = (pixel: number[]) =>
+    pixel.reduce((sum, channel, index) => {
+      const srgb = channel / 255;
+      const linear =
+        srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][index];
+    }, 0);
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 async function expectCenteredIcon(icon: Locator, input: Locator) {
@@ -1143,10 +1162,12 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
       if (colorScheme === "dark") expect(channel).toBeLessThan(60);
       else expect(channel).toBeGreaterThan(245);
     }
-    for (const channel of pixels.numeral) {
-      if (colorScheme === "dark") expect(channel).toBeGreaterThan(180);
-      else expect(channel).toBeLessThan(20);
-    }
+    expect(
+      mapPixelContrast(pixels.selectedFill, pixels.selectedNumeral),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      mapPixelContrast(pixels.otherFill, pixels.otherNumeral),
+    ).toBeGreaterThanOrEqual(4.5);
     const viewportBackground = await viewport.evaluate(
       (node) => getComputedStyle(node).backgroundColor,
     );
@@ -1172,8 +1193,8 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(
       await second.evaluate((node) => getComputedStyle(node).backgroundColor),
     ).toBe("rgba(0, 0, 0, 0)");
-    expect((await renderedMapPixels(page, image)).numeral).toEqual(
-      pixels.numeral,
+    expect((await renderedMapPixels(page, image)).otherNumeral).toEqual(
+      pixels.otherNumeral,
     );
   }
   await page.emulateMedia({ colorScheme: "light" });
