@@ -280,8 +280,27 @@ async function renderedMapPixels(page: Page, image: Locator) {
           1,
         ).data,
       ).slice(0, 3);
-    return { paper: at(0.85, 0.75), numeral: at(0.65, 0.2) };
+    return {
+      paper: at(0.85, 0.75),
+      selectedFill: at(0.13, 0.2),
+      selectedNumeral: at(0.2, 0.2),
+      otherFill: at(0.58, 0.2),
+      otherNumeral: at(0.65, 0.2),
+    };
   }, Array.from(screenshot));
+}
+
+function mapPixelContrast(first: number[], second: number[]) {
+  const luminance = (pixel: number[]) =>
+    pixel.reduce((sum, channel, index) => {
+      const srgb = channel / 255;
+      const linear =
+        srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][index];
+    }, 0);
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 async function expectCenteredIcon(icon: Locator, input: Locator) {
@@ -1069,6 +1088,44 @@ test.describe("Touch map preview behavior", () => {
   });
 });
 
+test("A map booth uses selected, assigned, and saved backgrounds in that order", async ({
+  page,
+}) => {
+  await page.route("**/api/bookmarks", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { company_ids: ["AM-1", "AM-2"] },
+    });
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await login(page, "map-saved", "/map/?session=AM&focus=AM-1", false);
+  await chooseRoster(page, 9);
+  const map = page.locator(".venue-map");
+  const assigned = map.getByRole("button", { name: /午前 ブース 1 / });
+  const saved = map.getByRole("button", { name: /午前 ブース 2 / });
+  await expect(assigned).toHaveAttribute("data-assigned", "true");
+  await expect(assigned).toHaveAttribute("data-saved", "true");
+  await expect(assigned).toHaveAttribute("aria-pressed", "true");
+  await expect(saved).toHaveAttribute("data-saved", "true");
+  await expect(saved).not.toHaveAttribute("data-assigned", "true");
+  const background = (booth: Locator) =>
+    booth.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const blue = await background(assigned);
+  const orange = await background(saved);
+  expect(orange).not.toBe("rgba(0, 0, 0, 0)");
+  expect(orange).not.toBe(blue);
+  await expect(saved).toHaveCSS("border-color", "rgb(178, 89, 37)");
+  await saved.click();
+  await expect(assigned).toHaveCSS("border-color", "rgb(35, 123, 49)");
+  const green = await background(assigned);
+  expect(green).not.toBe("rgba(0, 0, 0, 0)");
+  expect(green).not.toBe(blue);
+  expect(green).not.toBe(orange);
+  await expect(saved).toHaveCSS("background-color", blue);
+  await expect(saved).toHaveCSS("border-color", "rgb(0, 145, 255)");
+});
+
 test("Fullscreen maps keep blue selection and a non-modal company panel while map controls remain interactive", async ({
   page,
 }) => {
@@ -1097,19 +1154,25 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   await expect(zoom).toHaveAccessibleDescription("現在の倍率 100パーセント");
   await expect(first).toHaveAttribute("data-assigned", "true");
   const image = full.getByRole("img", { name: "検証1階マップ", exact: true });
+  const selectedBackgrounds = new Map<string, string>();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.mouse.move(0, 0);
     await expect(image).toBeVisible();
     const pixels = await renderedMapPixels(page, image);
+    const otherBackground = await second.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    );
     for (const channel of pixels.paper) {
       if (colorScheme === "dark") expect(channel).toBeLessThan(60);
       else expect(channel).toBeGreaterThan(245);
     }
-    for (const channel of pixels.numeral) {
-      if (colorScheme === "dark") expect(channel).toBeGreaterThan(180);
-      else expect(channel).toBeLessThan(20);
-    }
+    expect(
+      mapPixelContrast(pixels.selectedFill, pixels.selectedNumeral),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      mapPixelContrast(pixels.otherFill, pixels.otherNumeral),
+    ).toBeGreaterThanOrEqual(4.5);
     const viewportBackground = await viewport.evaluate(
       (node) => getComputedStyle(node).backgroundColor,
     );
@@ -1130,12 +1193,11 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(selectedStyle.outline).toBe("none");
     expect(selectedStyle.shadow).toBe("none");
     expect(selectedStyle.background).not.toBe("rgba(0, 0, 0, 0)");
+    selectedBackgrounds.set(colorScheme, selectedStyle.background);
     await second.hover();
-    expect(
-      await second.evaluate((node) => getComputedStyle(node).backgroundColor),
-    ).toBe("rgba(0, 0, 0, 0)");
-    expect((await renderedMapPixels(page, image)).numeral).toEqual(
-      pixels.numeral,
+    await expect(second).toHaveCSS("background-color", otherBackground);
+    expect((await renderedMapPixels(page, image)).otherNumeral).toEqual(
+      pixels.otherNumeral,
     );
   }
   await page.emulateMedia({ colorScheme: "light" });
@@ -1228,8 +1290,17 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   ).toBeFocused();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
+    const selectedBackground = requireValue(
+      selectedBackgrounds.get(colorScheme),
+    );
+    const assignedBackground = await first.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    );
     await expect(first).toHaveCSS("border-color", "rgb(35, 123, 49)");
+    expect(assignedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(assignedBackground).not.toBe(selectedBackground);
     await expect(second).toHaveCSS("border-color", "rgb(0, 145, 255)");
+    await expect(second).toHaveCSS("background-color", selectedBackground);
   }
   await page.emulateMedia({ colorScheme: "light" });
   expect(new URL(page.url()).searchParams.get("focus")).toBe("AM-2");
@@ -3434,16 +3505,32 @@ for (const width of [320, 390, 1024, 1440]) {
         "指定企業",
         "気になる",
       ]);
-      for (const [key, color] of [
-        ["selected", "rgb(0, 145, 255)"],
-        ["assigned", "rgb(35, 123, 49)"],
-        ["saved", "rgb(104, 110, 115)"],
+      for (const [key, border, light, dark] of [
+        [
+          "selected",
+          "rgb(0, 145, 255)",
+          "rgb(214, 235, 255)",
+          "rgb(36, 71, 96)",
+        ],
+        [
+          "assigned",
+          "rgb(35, 123, 49)",
+          "rgb(201, 234, 203)",
+          "rgb(50, 99, 65)",
+        ],
+        [
+          "saved",
+          colorScheme === "dark" ? "rgb(225, 154, 97)" : "rgb(178, 89, 37)",
+          "rgb(255, 209, 173)",
+          "rgb(121, 70, 40)",
+        ],
       ]) {
-        expect(
-          await legend
-            .locator(`[data-key="${key}"]`)
-            .evaluate((node) => getComputedStyle(node).borderColor),
-        ).toBe(color);
+        const swatch = legend.locator(`[data-key="${key}"]`);
+        await expect(swatch).toHaveCSS("border-color", border);
+        await expect(swatch).toHaveCSS(
+          "background-color",
+          colorScheme === "dark" ? dark : light,
+        );
       }
       for (const control of controls) await expectUnobstructed(control);
       await legendToggle.click();
