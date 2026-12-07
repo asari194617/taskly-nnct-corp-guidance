@@ -48,6 +48,7 @@ export type Document = {
   source_page: number;
   url: string;
   booths?: BoothBounds[];
+  map_legend?: string[];
   image_width?: number;
   image_height?: number;
 };

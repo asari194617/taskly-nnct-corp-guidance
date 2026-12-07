@@ -34,3 +34,46 @@ class TestStaticSVG(unittest.TestCase):
     def test_rejects_empty_drawings(self):
         with self.assertRaises(ValueError):
             static_svg('<svg xmlns="http://www.w3.org/2000/svg"/>')
+
+    def test_colors_reviewed_regions_without_touching_paths(self):
+        source = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40">'
+            '<path fill="#2c292a" d="M10 10H20V30Z"/></svg>'
+        )
+        result = static_svg(
+            source,
+            {
+                "reference": [40, 20],
+                "areas": [
+                    {"role": "walkway", "points": [[0, 0], [40, 0], [40, 20]]},
+                    {"role": "booth", "points": [[5, 5], [10, 5], [10, 15]]},
+                ],
+            },
+        )
+        root = ET.fromstring(result)
+        self.assertEqual(root.attrib["viewBox"], "0 0 80 40")
+        self.assertIn("prefers-color-scheme:dark", root.find(f"{SVG}style").text)
+        path = root.find(f"{SVG}path")
+        self.assertEqual(path.attrib["d"], "M10 10H20V30Z")
+        self.assertEqual(path.attrib["fill"], "var(--map-ink)")
+        polygon = root.findall(f".//{SVG}polygon")[1]
+        self.assertEqual(
+            polygon.attrib["points"], "10.000,10.000 20.000,10.000 20.000,30.000"
+        )
+
+    def test_rejects_unknown_or_misaligned_artwork(self):
+        source = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20">'
+            '<path d="M0 0H40V20Z"/></svg>'
+        )
+        for config in (
+            {"reference": [-40, 20], "areas": []},
+            {"reference": [40, 22], "areas": []},
+            {"reference": [40, 20], "areas": [{"role": "other", "points": []}]},
+            {
+                "reference": [40, 20],
+                "areas": [{"role": "rest", "points": [[0, 0], [40, 21], [0, 20]]}],
+            },
+        ):
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                static_svg(source, config)

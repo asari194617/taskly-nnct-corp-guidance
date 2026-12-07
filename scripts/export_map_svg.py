@@ -1,10 +1,13 @@
 """Export a PDF map as a self-contained drawing outside the repository."""
 
 import argparse
+import json
 import os
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from map_artwork import color_artwork
 
 SVG = "{http://www.w3.org/2000/svg}"
 HREF = "{http://www.w3.org/1999/xlink}href"
@@ -19,7 +22,7 @@ ATTRIBUTES = {
 LOCAL_REFERENCE = re.compile(r"#[a-zA-Z_][a-zA-Z0-9_-]*")
 
 
-def static_svg(source: str) -> bytes:
+def static_svg(source: str, artwork: dict | None = None) -> bytes:
     root = ET.fromstring(source)
     if root.tag != SVG + "svg" or root.find(f".//{SVG}path") is None:
         raise ValueError("Expected a vector drawing")
@@ -44,6 +47,8 @@ def static_svg(source: str) -> bytes:
                 r"(?:none|#[0-9a-fA-F]{3,8})", value
             ):
                 raise ValueError("Unsupported SVG color")
+    if artwork is not None:
+        color_artwork(root, artwork, SVG)
     ET.register_namespace("", SVG[1:-1])
     ET.register_namespace("xlink", HREF[1:].split("}")[0])
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
@@ -55,16 +60,18 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--page", type=int, required=True)
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=90)
+    parser.add_argument("--artwork", type=Path, help="Private reviewed region polygons")
     args = parser.parse_args()
     if args.page < 1 or args.output.suffix != ".svg":
         parser.error("A positive PDF page number and an .svg output are required")
 
     import pymupdf
 
+    artwork = json.loads(args.artwork.read_text()) if args.artwork else None
     with pymupdf.open(args.source) as pdf:
         page = pdf[args.page - 1]
         page.set_rotation((page.rotation + args.rotate) % 360)
-        drawing = static_svg(page.get_svg_image(text_as_path=True))
+        drawing = static_svg(page.get_svg_image(text_as_path=True), artwork)
     os.umask(0o077)
     with args.output.open("xb") as output:
         output.write(drawing)
