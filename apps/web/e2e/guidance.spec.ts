@@ -1099,7 +1099,8 @@ test("A map booth uses selected, assigned, and saved backgrounds in that order",
     });
   });
   await page.emulateMedia({ colorScheme: "light" });
-  await login(page, "map", "/map/?session=AM&focus=AM-1");
+  await login(page, "map-saved", "/map/?session=AM&focus=AM-1", false);
+  await chooseRoster(page, 9);
   const map = page.locator(".venue-map");
   const assigned = map.getByRole("button", { name: /午前 ブース 1 / });
   const saved = map.getByRole("button", { name: /午前 ブース 2 / });
@@ -1107,6 +1108,7 @@ test("A map booth uses selected, assigned, and saved backgrounds in that order",
   await expect(assigned).toHaveAttribute("data-saved", "true");
   await expect(assigned).toHaveAttribute("aria-pressed", "true");
   await expect(saved).toHaveAttribute("data-saved", "true");
+  await expect(saved).not.toHaveAttribute("data-assigned", "true");
   const background = (booth: Locator) =>
     booth.evaluate((node) => getComputedStyle(node).backgroundColor);
   const blue = await background(assigned);
@@ -1158,6 +1160,9 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     await page.mouse.move(0, 0);
     await expect(image).toBeVisible();
     const pixels = await renderedMapPixels(page, image);
+    const otherBackground = await second.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    );
     for (const channel of pixels.paper) {
       if (colorScheme === "dark") expect(channel).toBeLessThan(60);
       else expect(channel).toBeGreaterThan(245);
@@ -1190,9 +1195,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(selectedStyle.background).not.toBe("rgba(0, 0, 0, 0)");
     selectedBackgrounds.set(colorScheme, selectedStyle.background);
     await second.hover();
-    expect(
-      await second.evaluate((node) => getComputedStyle(node).backgroundColor),
-    ).toBe("rgba(0, 0, 0, 0)");
+    await expect(second).toHaveCSS("background-color", otherBackground);
     expect((await renderedMapPixels(page, image)).otherNumeral).toEqual(
       pixels.otherNumeral,
     );

@@ -17,6 +17,7 @@ export const syntheticIdentities = Object.fromEntries(
     "home-denied",
     "home-failure",
     "home-other",
+    "map-saved",
   ].map((alias, index) => [alias, String(1001 + index)]),
 );
 
