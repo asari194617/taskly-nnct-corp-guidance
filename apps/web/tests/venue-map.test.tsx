@@ -117,6 +117,27 @@ beforeEach(() => {
 });
 
 describe("interactive private venue map", () => {
+  it("uses short floor names on the floor switcher and selects the matching map", async () => {
+    render(
+      <VenueMap
+        {...props()}
+        documents={[
+          { ...documents[0], id: "arena-map" },
+          { ...documents[1], id: "lunch-map" },
+        ]}
+      />,
+    );
+    const floors = screen.getByRole("group", { name: "会場マップの切り替え" });
+    const arena = within(floors).getByRole("button", { name: "1F アリーナ" });
+    const lunch = within(floors).getByRole("button", { name: "2F 昼食休憩室" });
+    expect(arena).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(lunch);
+    expect(lunch).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await screen.findByRole("img", { name: "検証2階マップ" }),
+    ).toBeVisible();
+  });
+
   it("renders facility labels and opens the connected floor via the stairs", async () => {
     const options = props();
     render(

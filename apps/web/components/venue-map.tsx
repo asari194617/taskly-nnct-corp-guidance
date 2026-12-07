@@ -72,6 +72,10 @@ const normalized = (value: string) =>
   value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
 const supportsHoverPreview = () =>
   window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
+const floorButtonLabels = new Map([
+  ["arena-map", "1F アリーナ"],
+  ["lunch-map", "2F 昼食休憩室"],
+]);
 const mapAreaLegend = [
   { key: "booth", label: "出展ブース" },
   { key: "reception", label: "受付・荷物受付" },
@@ -1191,7 +1195,7 @@ export default function VenueMap({
                     variant={floor === item.id ? "lighted" : "neutral"}
                     onClick={() => setFloor(item.id)}
                   >
-                    {item.title}
+                    {floorButtonLabels.get(item.id) ?? item.title}
                   </Button>
                 ))}
               </fieldset>
