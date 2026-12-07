@@ -1,11 +1,11 @@
 .venue-map {
   --map-edge: 16px;
-  --map-land: #f1f0e8;
-  --map-area-booth: #eeede8;
-  --map-area-reception: #925129;
-  --map-area-access: #39768a;
-  --map-area-rest: #3d765f;
-  --map-area-restricted: #e9e8e2;
+  --map-land: #eff1e9;
+  --map-area-booth: #f2ecd7;
+  --map-area-reception: #9a532e;
+  --map-area-access: #4b7186;
+  --map-area-rest: #526e4c;
+  --map-area-restricted: #e8eae3;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -499,15 +499,12 @@
 }
 .venue-map-legend [data-area="reception"] {
   --map-swatch: var(--map-area-reception);
-  border-radius: 50%;
 }
 .venue-map-legend [data-area="access"] {
   --map-swatch: var(--map-area-access);
-  border-radius: 50%;
 }
 .venue-map-legend [data-area="rest"] {
   --map-swatch: var(--map-area-rest);
-  border-radius: 50%;
 }
 .venue-map-legend [data-area="restricted"] {
   --map-swatch: var(--map-area-restricted);
@@ -534,12 +531,12 @@
    blue/green/gray booth overlays retain their original colors. */
 @media (prefers-color-scheme: dark) {
   .venue-map {
-    --map-land: #1b211f;
-    --map-area-booth: #3c473f;
-    --map-area-reception: #985934;
-    --map-area-access: #29677e;
-    --map-area-rest: #36765d;
-    --map-area-restricted: #242c28;
+    --map-land: #202823;
+    --map-area-booth: #514c39;
+    --map-area-reception: #9e5c38;
+    --map-area-access: #527b91;
+    --map-area-rest: #5a794e;
+    --map-area-restricted: #2c342f;
   }
   .venue-map,
   .venue-map-viewport,

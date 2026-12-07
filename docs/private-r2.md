@@ -51,9 +51,9 @@ SVGは文字をパスに変換し、埋め込み画像や外部参照を含む�
 
 見やすい配色で描画する場合は、参照元と向きが同じ私有JSONを `--artwork` に渡します。`reference: [width, height]` は参照画像の寸法です。座標は左上を原点にします。
 
-- `areas: [{role, points}]` は通路・施設・立ち入り不可の面です。roleは `walkway`、`facility`、`restricted`。pointsは多角形の頂点です。
-- `places: [{icon, at, label?}]` は地図に表示する目印です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`。atはアイコンの中心座標です。
-- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は再描画する旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、ラベルのroleは `walkway` または `facility` です。
+- `areas: [{role, points}]` は通路・施設・立ち入り不可の面です。roleは `walkway`、`facility`、`restricted`、`access-area`、`service-area`、`rest-area`。pointsは多角形の頂点です。
+- `places: [{icon, at, label?, side?}]` は地図に表示する目印です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`。atは中心座標、sideは文字の位置（`right`、`left`、`below`）です。
+- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は再描画する旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、roleは面と同じ指定です。
 
 ブース番号と目印の位置を原本と照合し、ライト・ダークの両方で表示を確認します。地図には表示する凡例を `map_legend` 配列で登録します。凡例のキーは `booth`、`reception`、`access`、`rest`、`restricted` です。区画の座標や生成したSVGは非公開で管理します。
 

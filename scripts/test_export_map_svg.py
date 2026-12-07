@@ -37,13 +37,13 @@ class TestStaticSVG(unittest.TestCase):
 
     def test_colors_reviewed_regions_without_touching_paths(self):
         source = (
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40">'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60">'
             '<path fill="#2c292a" d="M10 10H20V30Z"/></svg>'
         )
         result = static_svg(
             source,
             {
-                "reference": [40, 20],
+                "reference": [40, 30],
                 "areas": [
                     {"role": "walkway", "points": [[0, 0], [40, 0], [40, 20]]},
                     {"role": "facility", "points": [[5, 5], [10, 5], [10, 15]]},
@@ -51,11 +51,18 @@ class TestStaticSVG(unittest.TestCase):
                 "label_covers": [{"bounds": [10, 7, 4, 2], "role": "facility"}],
                 "booth_blocks": [[4, 4, 7, 8]],
                 "booths": [{"number": 34, "bounds": [5, 5, 4, 5]}],
-                "places": [{"icon": "desk", "at": [12, 8], "label": "試験 <受付>"}],
+                "places": [
+                    {
+                        "icon": "desk",
+                        "at": [17, 15],
+                        "label": "試験 <受付>",
+                        "side": "left",
+                    }
+                ],
             },
         )
         root = ET.fromstring(result)
-        self.assertEqual(root.attrib["viewBox"], "0 0 80 40")
+        self.assertEqual(root.attrib["viewBox"], "0 0 80 60")
         self.assertIn("prefers-color-scheme:dark", root.find(f"{SVG}style").text)
         path = root.find(f"{SVG}path")
         self.assertEqual(path.attrib["d"], "M10 10H20V30Z")
@@ -69,6 +76,7 @@ class TestStaticSVG(unittest.TestCase):
             [label.text for label in root.findall(f".//{SVG}text")],
             ["34", "試験 <受付>"],
         )
+        self.assertEqual(root.findall(f".//{SVG}text")[1].attrib["text-anchor"], "end")
         self.assertIn(b"&lt;", result)
 
     def test_rejects_unknown_or_misaligned_artwork(self):
@@ -96,9 +104,21 @@ class TestStaticSVG(unittest.TestCase):
                 "places": [{"icon": "other", "at": [5, 5]}],
             },
             {
-                "reference": [40, 20],
+                "reference": [80, 40],
                 "areas": [],
-                "places": [{"icon": "stairs", "at": [5, 5], "label": "長" * 25}],
+                "places": [{"icon": "stairs", "at": [40, 20], "label": "長" * 25}],
+            },
+            {
+                "reference": [80, 40],
+                "areas": [],
+                "places": [
+                    {
+                        "icon": "stairs",
+                        "at": [40, 20],
+                        "label": "入口",
+                        "side": "backwards",
+                    }
+                ],
             },
             {
                 "reference": [40, 20],

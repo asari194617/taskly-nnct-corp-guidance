@@ -5,40 +5,65 @@ import xml.etree.ElementTree as ET
 
 PALETTES = {
     "light": {
-        "land": "#f1f0e8",
-        "walkway": "#fffefa",
-        "paper": "#fbfaf5",
-        "ink": "#626c67",
-        "label": "#303d38",
-        "restricted": "#e9e8e2",
-        "facility": "#eeece5",
-        "booth": "#eeede8",
-        "edge": "#d2d5cc",
-        "access": "#39768a",
-        "reception": "#925129",
-        "rest": "#3d765f",
+        "land": "#eff1e9",
+        "walkway": "#fbfbf7",
+        "paper": "#fbfbf7",
+        "ink": "#7b8c87",
+        "label": "#475451",
+        "restricted": "#e8eae3",
+        "facility": "#edf0e9",
+        "access-area": "#e0eee7",
+        "service-area": "#f0e5d9",
+        "rest-area": "#e6eedb",
+        "booth": "#f2ecd7",
+        "edge": "#d9d6c5",
+        "access": "#4b7186",
+        "reception": "#9a532e",
+        "rest": "#526e4c",
+        "access-label": "#35586c",
+        "reception-label": "#864321",
+        "rest-label": "#385b39",
     },
     "dark": {
-        "land": "#1b211f",
-        "walkway": "#303a35",
-        "paper": "#353f3a",
-        "ink": "#b2beb5",
-        "label": "#f1f4ed",
-        "restricted": "#242c28",
-        "facility": "#343e37",
-        "booth": "#3c473f",
-        "edge": "#59665c",
-        "access": "#29677e",
-        "reception": "#985934",
-        "rest": "#36765d",
+        "land": "#202823",
+        "walkway": "#343e37",
+        "paper": "#343e37",
+        "ink": "#a0b3a9",
+        "label": "#eaece1",
+        "restricted": "#2c342f",
+        "facility": "#38433b",
+        "access-area": "#314941",
+        "service-area": "#514035",
+        "rest-area": "#3b4a38",
+        "booth": "#514c39",
+        "edge": "#646556",
+        "access": "#527b91",
+        "reception": "#9e5c38",
+        "rest": "#5a794e",
+        "access-label": "#c1dce7",
+        "reception-label": "#f5caac",
+        "rest-label": "#d6e9c3",
     },
 }
 SOURCE_COLORS = {
     "#2c292a": "ink",
     "#ffffff": "paper",
     "#bfc1c3": "edge",
-    "#b4b6b9": "facility",
-    "#cfd1d3": "facility",
+    "#b4b6b9": "service-area",
+    "#cfd1d3": "rest-area",
+}
+AREAS = {
+    "walkway",
+    "restricted",
+    "facility",
+    "access-area",
+    "service-area",
+    "rest-area",
+}
+LABEL_ALIGN = {
+    "right": (19, 6, "start"),
+    "left": (-19, 6, "end"),
+    "below": (0, 32, "middle"),
 }
 ICONS = {
     "door": ("access", "M5 20V4h11v16M9 20h12M12 11h1"),
@@ -59,7 +84,7 @@ def _css():
     return (
         f":root{{{variables('light')}}}"
         f"@media(prefers-color-scheme:dark){{:root{{{variables('dark')}}}}}"
-        ".map-label{font-family:sans-serif;text-anchor:middle;font-weight:600;}"
+        ".map-label{font-family:sans-serif;font-weight:600;}"
         ".map-place{paint-order:stroke;stroke:var(--map-walkway);stroke-width:5;stroke-linejoin:round;}"
     )
 
@@ -115,7 +140,7 @@ def color_artwork(root, config, namespace):
     box(surface, (0, 0, width, height), fill="var(--map-land)")
     for area in config["areas"]:
         role, points = area["role"], area["points"]
-        if role not in {"walkway", "restricted", "facility"} or len(points) < 3:
+        if role not in AREAS or len(points) < 3:
             raise ValueError("Invalid map area")
         if not all(point(px, py) for px, py in points):
             raise ValueError("Map area is outside the drawing")
@@ -129,7 +154,7 @@ def color_artwork(root, config, namespace):
     overlay = element(root, "g", transform=surface.get("transform"))
     for cover in config.get("label_covers", []):
         role = cover["role"]
-        if role not in {"walkway", "facility"}:
+        if role not in AREAS:
             raise ValueError("Invalid map label background")
         box(overlay, cover["bounds"], fill=f"var(--map-{role})")
     for bounds in config.get("booth_blocks", []):
@@ -148,7 +173,7 @@ def color_artwork(root, config, namespace):
             x=bx + bw / 2,
             y=by + bh / 2 + 5,
             fill="var(--map-label)",
-            **{"class": "map-label", "font-size": 15},
+            **{"class": "map-label", "font-size": 15, "text-anchor": "middle"},
         ).text = str(number)
 
     for place in config.get("places", []):
@@ -156,12 +181,10 @@ def color_artwork(root, config, namespace):
         if not point(px, py) or place["icon"] not in ICONS:
             raise ValueError("Invalid map landmark")
         role, path = ICONS[place["icon"]]
-        element(
+        box(
             overlay,
-            "circle",
-            cx=px,
-            cy=py,
-            r=15,
+            (px - 13, py - 13, 26, 26),
+            rx=7,
             fill=f"var(--map-{role})",
             stroke="var(--map-walkway)",
             **{"stroke-width": 2},
@@ -182,11 +205,19 @@ def color_artwork(root, config, namespace):
         if title := place.get("label"):
             if not isinstance(title, str) or len(title) > 24:
                 raise ValueError("Invalid map landmark label")
+            side = place.get("side", "right")
+            if side not in LABEL_ALIGN:
+                raise ValueError("Invalid map landmark label position")
+            offset_x, offset_y, anchor = LABEL_ALIGN[side]
             element(
                 overlay,
                 "text",
-                x=px,
-                y=py + 35,
-                fill="var(--map-label)",
-                **{"class": "map-label map-place", "font-size": 19},
+                x=px + offset_x,
+                y=py + offset_y,
+                fill=f"var(--map-{role}-label)",
+                **{
+                    "class": "map-label map-place",
+                    "font-size": 17,
+                    "text-anchor": anchor,
+                },
             ).text = title
