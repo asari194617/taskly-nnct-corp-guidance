@@ -100,7 +100,7 @@ async function settlePaint(page: Page) {
   );
 }
 
-test.describe("Floor labels in a short phone viewport", () => {
+test.describe("Map controls in a short phone viewport", () => {
   test.use({
     viewport: { width: 402, height: 682 },
     isMobile: true,
@@ -150,6 +150,55 @@ test.describe("Floor labels in a short phone viewport", () => {
     await expect(
       page.getByRole("img", { name: "2F 昼食休憩室" }),
     ).toBeVisible();
+  });
+
+  test("booth selection slides the detail panel in and the search panel out", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await login(page);
+    const map = page.locator('.venue-map[data-mode="fullscreen"]');
+    const searchPanel = map.locator(".venue-map-search-panel");
+    const search = map.getByRole("searchbox", { name: "マップの企業名" });
+    const booth = map.getByRole("button", { name: /午前 ブース 1 / });
+    const details = map.getByRole("region", { name: "架空あおばソフト" });
+    await expect(search).toBeVisible();
+    await expect(booth).toBeVisible();
+    const unselected = await booth.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    );
+    await map.evaluate((element) => {
+      (element as HTMLElement).addEventListener("animationstart", (event) => {
+        if (event.animationName === "map-detail-enter")
+          element.setAttribute("data-detail-animated", "true");
+      });
+    });
+    await searchPanel.evaluate((element) => {
+      (element as HTMLElement).addEventListener("transitionrun", (event) => {
+        if (event.propertyName === "translate")
+          element.setAttribute("data-search-animated", "true");
+      });
+    });
+    await booth.tap();
+    await expect(details).toBeVisible();
+    await expect(map).toHaveAttribute("data-detail-animated", "true");
+    await expect(searchPanel).toHaveAttribute("data-search-animated", "true");
+    await expect(searchPanel).toHaveAttribute("inert", "");
+    await expect(searchPanel).toBeHidden();
+    await expect(booth).toHaveAttribute("aria-pressed", "true");
+    await expect(booth).not.toHaveCSS("background-color", unselected);
+    await details.getByRole("button", { name: "企業情報を閉じる" }).tap();
+    await expect(details).toHaveCount(0);
+    await expect(search).toBeVisible();
+    await expect(booth).toHaveCSS("background-color", unselected);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await booth.tap();
+    await expect(details.locator(".map-company-panel-surface")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    await expect(searchPanel).toBeHidden();
   });
 });
 

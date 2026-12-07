@@ -9,6 +9,7 @@
   --map-walkway: #fbfbf7;
   --map-label: #475451;
   --map-booth-edge: #d9d6c5;
+  --map-booth-selected: #d6ebff;
   --map-access-label: #35586c;
   --map-reception-label: #864321;
   --map-rest-label: #385b39;
@@ -17,6 +18,7 @@
   z-index: 1;
   background: var(--white-100);
   isolation: isolate;
+  overflow: clip;
 }
 .venue-map[data-mode="embedded"] {
   position: relative;
@@ -109,7 +111,7 @@
   --booth-border: transparent;
 }
 .venue-map-booth[data-selected="true"] {
-  background: transparent;
+  background: color-mix(in srgb, var(--focus-blue-100) 22%, transparent);
   --booth-border: var(--focus-blue-100);
   z-index: 2;
 }
@@ -128,6 +130,7 @@
 }
 .venue-map-canvas[data-layered] .venue-map-booth[data-selected="true"] {
   opacity: 1;
+  background: var(--map-booth-selected);
   --booth-border: var(--focus-blue-100);
 }
 .venue-map-canvas[data-layered] .venue-map-booth:not(:disabled):hover {
@@ -486,12 +489,26 @@
     right: calc(360px + var(--map-edge) * 2);
   }
 }
-@media (max-width: 1023px) {
-  .venue-map[data-mode="fullscreen"][data-detail-open="true"]
-    .venue-map-search-panel,
-  .venue-map[data-mode="fullscreen"][data-detail-open="true"] .venue-map-sheet {
-    display: none;
+.venue-map[data-detail-open="true"] .venue-map-search-panel,
+.venue-map[data-detail-open="true"] .venue-map-sheet {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .venue-map-search-panel,
+  .venue-map-sheet {
+    transition:
+      translate 220ms ease,
+      opacity 180ms ease,
+      visibility 0s;
   }
+  .venue-map[data-detail-open="true"] .venue-map-search-panel,
+  .venue-map[data-detail-open="true"] .venue-map-sheet {
+    translate: 0 calc(-100% - 144px);
+    transition-delay: 0s, 0s, 220ms;
+  }
+}
+@media (max-width: 1023px) {
   .venue-map[data-mode="fullscreen"][data-detail-open="true"]
     .venue-map-bottom-right,
   .venue-map[data-mode="fullscreen"][data-detail-open="true"]
@@ -652,6 +669,7 @@
     --map-walkway: #343e37;
     --map-label: #eaece1;
     --map-booth-edge: #746e5d;
+    --map-booth-selected: #244760;
     --map-access-label: #c1dce7;
     --map-reception-label: #f5caac;
     --map-rest-label: #d6e9c3;

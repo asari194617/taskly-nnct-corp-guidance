@@ -1129,7 +1129,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     expect(selectedStyle.border).toBe("rgb(0, 145, 255)");
     expect(selectedStyle.outline).toBe("none");
     expect(selectedStyle.shadow).toBe("none");
-    expect(selectedStyle.background).toBe("rgba(0, 0, 0, 0)");
+    expect(selectedStyle.background).not.toBe("rgba(0, 0, 0, 0)");
     await second.hover();
     expect(
       await second.evaluate((node) => getComputedStyle(node).backgroundColor),
