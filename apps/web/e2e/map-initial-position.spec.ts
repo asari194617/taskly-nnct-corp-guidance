@@ -236,6 +236,22 @@ for (const size of [
       );
       const entrance = map.getByText("検証用の入口", { exact: true });
       await expect(entrance).toBeVisible();
+      const stairs = map.getByRole("button", {
+        name: "階段で検証1階マップへ移動",
+        exact: true,
+      });
+      const stairsIcon = stairs.locator(".venue-map-marker-icon");
+      const entranceIcon = map.locator(
+        '[data-icon="door"] .venue-map-marker-icon',
+      );
+      await expect(stairsIcon).toBeVisible();
+      const stairSize = await stairsIcon.boundingBox();
+      const doorSize = await entranceIcon.boundingBox();
+      const hitArea = await stairs.boundingBox();
+      expect(stairSize?.width).toBe(doorSize?.width);
+      expect(stairSize?.height).toBe(doorSize?.height);
+      expect(hitArea?.width).toBeGreaterThan(stairSize?.width ?? 0);
+      expect(hitArea?.height).toBeGreaterThan(stairSize?.height ?? 0);
       const labelWidth = (await entrance.boundingBox())?.width;
       await map
         .getByRole("button", { name: "マップを拡大", exact: true })
@@ -249,9 +265,7 @@ for (const size of [
       );
       await reset.click();
       await expectCentered(viewport);
-      await map
-        .getByRole("button", { name: "階段で検証1階マップへ移動", exact: true })
-        .click();
+      await stairs.click();
       await expect(first).toBeVisible();
       await expectCentered(viewport);
       await expect(

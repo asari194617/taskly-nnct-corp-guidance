@@ -63,11 +63,11 @@ export default function VenueMapLabels({
             {target ? (
               <button
                 type="button"
-                className="venue-map-marker-icon"
+                className="venue-map-marker-trigger"
                 aria-label={`階段で${target.title}へ移動`}
                 onClick={() => changeFloor(target.id)}
               >
-                {glyph}
+                <span className="venue-map-marker-icon">{glyph}</span>
               </button>
             ) : (
               <span className="venue-map-marker-icon">
