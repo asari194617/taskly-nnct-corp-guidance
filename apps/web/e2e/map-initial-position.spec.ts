@@ -100,6 +100,58 @@ async function settlePaint(page: Page) {
   );
 }
 
+test.describe("Floor labels in a short phone viewport", () => {
+  test.use({
+    viewport: { width: 402, height: 682 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+  });
+
+  test("both floor names fit on one line and can switch floors", async ({
+    page,
+  }) => {
+    await page.route(`${API}/api/guidance`, async (route) => {
+      const response = await route.fetch();
+      const guidance = await response.json();
+      for (const document of guidance.documents) {
+        if (document.id === "floor-a") document.title = "1F アリーナ";
+        if (document.id === "floor-b") document.title = "2F 昼食休憩室";
+      }
+      await route.fulfill({ response, json: guidance });
+    });
+    await login(page);
+    const switcher = page.getByRole("group", { name: "会場マップの切り替え" });
+    const first = switcher.getByRole("button", { name: "1F アリーナ" });
+    const second = switcher.getByRole("button", { name: "2F 昼食休憩室" });
+    const oneLine = (button: Locator) =>
+      button.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        const bounds = element.getBoundingClientRect();
+        const [line, ...overflow] = Array.from(text.getClientRects());
+        return Boolean(
+          line &&
+            overflow.length === 0 &&
+            line.left >= bounds.left &&
+            line.right <= bounds.right,
+        );
+      });
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    await expect.poll(() => oneLine(first)).toBe(true);
+    await expect.poll(() => oneLine(second)).toBe(true);
+    expect((await first.boundingBox())?.y).toBe(
+      (await second.boundingBox())?.y,
+    );
+    await second.tap();
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("img", { name: "2F 昼食休憩室" }),
+    ).toBeVisible();
+  });
+});
+
 for (const size of [
   { width: 1900, height: 950 },
   { width: 390, height: 844 },

@@ -302,6 +302,8 @@
   flex-wrap: wrap;
 }
 .venue-map-floors > button {
+  width: max-content;
+  max-width: 100%;
   min-height: 44px;
   overflow-wrap: anywhere;
 }
@@ -501,11 +503,7 @@
   .venue-map[data-mode="fullscreen"] .venue-map-zoom {
     display: flex;
   }
-  .venue-map[data-mode="fullscreen"] .venue-map-floors {
-    flex-wrap: nowrap;
-  }
   .venue-map[data-mode="fullscreen"] .venue-map-floors > button {
-    flex: 1;
     min-width: 0;
     min-height: 36px;
     padding: 6px;
