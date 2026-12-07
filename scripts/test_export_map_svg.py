@@ -46,8 +46,12 @@ class TestStaticSVG(unittest.TestCase):
                 "reference": [40, 20],
                 "areas": [
                     {"role": "walkway", "points": [[0, 0], [40, 0], [40, 20]]},
-                    {"role": "booth", "points": [[5, 5], [10, 5], [10, 15]]},
+                    {"role": "facility", "points": [[5, 5], [10, 5], [10, 15]]},
                 ],
+                "label_covers": [{"bounds": [10, 7, 4, 2], "role": "facility"}],
+                "booth_blocks": [[4, 4, 7, 8]],
+                "booths": [{"number": 34, "bounds": [5, 5, 4, 5]}],
+                "places": [{"icon": "desk", "at": [12, 8], "label": "試験 <受付>"}],
             },
         )
         root = ET.fromstring(result)
@@ -56,10 +60,16 @@ class TestStaticSVG(unittest.TestCase):
         path = root.find(f"{SVG}path")
         self.assertEqual(path.attrib["d"], "M10 10H20V30Z")
         self.assertEqual(path.attrib["fill"], "var(--map-ink)")
-        polygon = root.findall(f".//{SVG}polygon")[1]
+        area_group = root.find(f"{SVG}g")
+        self.assertIn("scale(2.0 2.0)", area_group.attrib["transform"])
         self.assertEqual(
-            polygon.attrib["points"], "10.000,10.000 20.000,10.000 20.000,30.000"
+            area_group.findall(f"{SVG}polygon")[1].attrib["points"], "5,5 10,5 10,15"
         )
+        self.assertEqual(
+            [label.text for label in root.findall(f".//{SVG}text")],
+            ["34", "試験 <受付>"],
+        )
+        self.assertIn(b"&lt;", result)
 
     def test_rejects_unknown_or_misaligned_artwork(self):
         source = (
@@ -72,7 +82,28 @@ class TestStaticSVG(unittest.TestCase):
             {"reference": [40, 20], "areas": [{"role": "other", "points": []}]},
             {
                 "reference": [40, 20],
-                "areas": [{"role": "rest", "points": [[0, 0], [40, 21], [0, 20]]}],
+                "areas": [{"role": "facility", "points": [[0, 0], [40, 21], [0, 20]]}],
+            },
+            {"reference": [40, 20], "areas": [], "booth_blocks": [[0, 0, 41, 20]]},
+            {
+                "reference": [40, 20],
+                "areas": [],
+                "booths": [{"number": 0, "bounds": [2, 2, 4, 4]}],
+            },
+            {
+                "reference": [40, 20],
+                "areas": [],
+                "places": [{"icon": "other", "at": [5, 5]}],
+            },
+            {
+                "reference": [40, 20],
+                "areas": [],
+                "places": [{"icon": "stairs", "at": [5, 5], "label": "長" * 25}],
+            },
+            {
+                "reference": [40, 20],
+                "areas": [],
+                "label_covers": [{"bounds": [2, 2, 4, 4], "role": "other"}],
             },
         ):
             with self.subTest(config=config), self.assertRaises(ValueError):

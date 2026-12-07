@@ -49,7 +49,13 @@ python scripts/export_map_svg.py /path/to/guidebook.pdf /private/path/arena-map.
 
 SVGは文字をパスに変換し、埋め込み画像や外部参照を含む出力を拒否します。元の地図画像と向き・全体の縦横比・ブース座標の一致を確認します。SVGを新しいキーへアップロードし、地図の `id` とブース座標を維持したまま、文書一覧と許可リストのキー・MIMEを一緒に更新します。SVGを配信できるAPIを先に配備し、旧画像は切り戻しに備えて保持します。SVGはブラウザーで画像要素として読み込み、拡大後の表示サイズで描画します。
 
-色分けする場合は、向きが一致する元図の参照サイズ `reference: [width, height]` と区画 `areas: [{role, points}]` を記述した私有JSONを `--artwork` で指定します。pointsは参照画像の左上を原点とする頂点座標です。roleは `walkway`、`booth`、`reception`、`access`、`rest`、`restricted` のいずれかです。元図のラベルと境界を保ち、ライト・ダークの両方で色と文字を確認します。該当する区画の凡例キーを地図の `map_legend` 配列に登録します。通路のベース色 `walkway` は凡例に含めません。区画の座標や生成したSVGは非公開で管理します。
+見やすい配色で描画する場合は、参照元と向きが同じ私有JSONを `--artwork` に渡します。`reference: [width, height]` は参照画像の寸法です。座標は左上を原点にします。
+
+- `areas: [{role, points}]` は通路・施設・立ち入り不可の面です。roleは `walkway`、`facility`、`restricted`。pointsは多角形の頂点です。
+- `places: [{icon, at, label?}]` は地図に表示する目印です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`。atはアイコンの中心座標です。
+- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は再描画する旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、ラベルのroleは `walkway` または `facility` です。
+
+ブース番号と目印の位置を原本と照合し、ライト・ダークの両方で表示を確認します。地図には表示する凡例を `map_legend` 配列で登録します。凡例のキーは `booth`、`reception`、`access`、`rest`、`restricted` です。区画の座標や生成したSVGは非公開で管理します。
 
 ## CORS
 
