@@ -6,6 +6,12 @@
   --map-area-access: #4b7186;
   --map-area-rest: #526e4c;
   --map-area-restricted: #e8eae3;
+  --map-walkway: #fbfbf7;
+  --map-label: #475451;
+  --map-booth-edge: #d9d6c5;
+  --map-access-label: #35586c;
+  --map-reception-label: #864321;
+  --map-rest-label: #385b39;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -55,6 +61,9 @@
 .venue-map-canvas[data-vector] {
   will-change: auto;
 }
+.venue-map-canvas[data-layered] {
+  container-type: inline-size;
+}
 .venue-map-canvas > img {
   display: block;
   width: 100%;
@@ -74,7 +83,7 @@
   display: block;
   padding: 0;
   margin: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--booth-border, transparent);
   background: transparent;
   cursor: pointer;
 }
@@ -82,38 +91,135 @@
   cursor: default;
 }
 .venue-map-booth[data-saved="true"] {
-  box-shadow: inset 0 0 0 2px var(--gray-60);
+  --booth-border: var(--gray-60);
 }
 .venue-map-booth[data-assigned="true"] {
-  box-shadow: inset 0 0 0 3px var(--primary-green-80);
+  --booth-border: var(--primary-green-80);
 }
 .venue-map-booth:focus-visible {
-  outline: 3px solid var(--focus-blue-100);
-  outline-offset: 2px;
+  outline: 2px dashed var(--focus-blue-100);
+  outline-offset: 1px;
   z-index: 1;
 }
 .venue-map-booth:not(:disabled):hover {
-  background: transparent;
-  border-color: var(--gray-80);
-  outline: 2px solid var(--gray-80);
-  outline-offset: 0;
+  border-color: var(--booth-border, var(--gray-80));
 }
 .venue-map-booth[data-match="false"] {
   background: rgb(255 255 255 / 80%);
-  box-shadow: none;
-  outline: none;
+  --booth-border: transparent;
 }
-/* Selection wins over assigned, saved, hover and filtered states. Keep the
-   drawing unpainted, so the original booth number always remains readable. */
-.venue-map-booth[data-selected="true"],
-.venue-map-booth[data-selected="true"]:hover,
-.venue-map-booth[data-selected="true"]:focus-visible {
+.venue-map-booth[data-selected="true"] {
   background: transparent;
-  border-color: var(--focus-blue-100);
-  box-shadow: inset 0 0 0 3px var(--focus-blue-100);
-  outline: 3px solid var(--focus-blue-100);
-  outline-offset: 2px;
+  --booth-border: var(--focus-blue-100);
   z-index: 2;
+}
+.venue-map-canvas[data-layered] .venue-map-booth {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  border-color: var(--booth-border, var(--map-booth-edge));
+  border-radius: 3px;
+  color: var(--map-label);
+  background: var(--map-area-booth);
+}
+.venue-map-canvas[data-layered] .venue-map-booth[data-match="false"] {
+  opacity: 0.4;
+  --booth-border: var(--map-booth-edge);
+}
+.venue-map-canvas[data-layered] .venue-map-booth[data-selected="true"] {
+  opacity: 1;
+  --booth-border: var(--focus-blue-100);
+}
+.venue-map-canvas[data-layered] .venue-map-booth:not(:disabled):hover {
+  border-color: var(--booth-border, var(--gray-80));
+}
+.venue-map-booth-number {
+  font-size: min(0.75rem, 56cqi);
+  font-weight: 700;
+  line-height: 1;
+}
+.venue-map-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.venue-map-label,
+.venue-map-marker {
+  position: absolute;
+  translate: -50% -50%;
+}
+.venue-map-label,
+.venue-map-marker-text {
+  color: var(--map-label);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--map-walkway);
+}
+.venue-map-label[data-warning] {
+  white-space: pre-line;
+  text-align: center;
+  font-weight: 700;
+}
+.venue-map-marker {
+  display: grid;
+  place-items: center;
+  --marker-color: var(--map-area-access);
+  --marker-label: var(--map-access-label);
+}
+.venue-map-marker[data-icon="bag"],
+.venue-map-marker[data-icon="desk"] {
+  --marker-color: var(--map-area-reception);
+  --marker-label: var(--map-reception-label);
+}
+.venue-map-marker[data-icon="meal"] {
+  --marker-color: var(--map-area-rest);
+  --marker-label: var(--map-rest-label);
+}
+.venue-map-marker-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: white;
+  background: var(--marker-color);
+  border: 1px solid var(--map-walkway);
+  border-radius: 6px;
+}
+button.venue-map-marker-icon {
+  width: 28px;
+  height: 28px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+button.venue-map-marker-icon:hover {
+  filter: brightness(1.12);
+}
+button.venue-map-marker-icon:focus-visible {
+  outline: 2px solid var(--focus-blue-100);
+  outline-offset: 2px;
+}
+.venue-map-marker-text {
+  position: absolute;
+  left: calc(100% + 4px);
+  color: var(--marker-label);
+}
+.venue-map-marker-text[data-align="left"] {
+  left: auto;
+  right: calc(100% + 4px);
+}
+.venue-map-marker-text[data-align="below"] {
+  left: 50%;
+  top: calc(100% + 3px);
+  translate: -50% 0;
+}
+@container (width < 660px) {
+  .venue-map-label:not([data-warning]) {
+    display: none;
+  }
 }
 .venue-map-floating {
   position: absolute;
@@ -537,6 +643,12 @@
     --map-area-access: #527b91;
     --map-area-rest: #5a794e;
     --map-area-restricted: #2c342f;
+    --map-walkway: #343e37;
+    --map-label: #eaece1;
+    --map-booth-edge: #746e5d;
+    --map-access-label: #c1dce7;
+    --map-reception-label: #f5caac;
+    --map-rest-label: #d6e9c3;
   }
   .venue-map,
   .venue-map-viewport,
@@ -552,7 +664,8 @@
   .venue-map[data-themed] .venue-map-canvas > img {
     color-scheme: dark;
   }
-  .venue-map-booth[data-match="false"]:not([data-selected="true"]) {
+  .venue-map-canvas:not([data-layered])
+    .venue-map-booth[data-match="false"]:not([data-selected="true"]) {
     background: color-mix(in srgb, var(--color-background) 80%, transparent);
   }
   .venue-map-loading,

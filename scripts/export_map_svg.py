@@ -1,6 +1,7 @@
 """Export a PDF map as a self-contained drawing outside the repository."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -26,6 +27,9 @@ def static_svg(source: str, artwork: dict | None = None) -> bytes:
     root = ET.fromstring(source)
     if root.tag != SVG + "svg" or root.find(f".//{SVG}path") is None:
         raise ValueError("Expected a vector drawing")
+    text_instances = [
+        element for element in root.iter(SVG + "use") if "data-text" in element.attrib
+    ]
     for element in root.iter():
         allowed = ATTRIBUTES.get(element.tag.removeprefix(SVG))
         if not element.tag.startswith(SVG) or allowed is None:
@@ -48,6 +52,31 @@ def static_svg(source: str, artwork: dict | None = None) -> bytes:
             ):
                 raise ValueError("Unsupported SVG color")
     if artwork is not None:
+        outlined = artwork.get("outlined_text")
+        if outlined is not None:
+            if hashlib.sha256(source.encode()).hexdigest() != outlined["source_sha256"]:
+                raise ValueError("Reviewed map labels belong to a different drawing")
+            paths = list(root.iter(SVG + "path"))
+            indices = outlined["path_indices"]
+            if any(
+                type(index) is not int or not 0 <= index < len(paths)
+                for index in indices
+            ):
+                raise ValueError("Invalid outlined text path")
+            remove = set(text_instances) | {paths[index] for index in indices}
+            remaining = {
+                element.get(HREF)
+                for element in root.iter(SVG + "use")
+                if element not in remove
+            }
+            font_paths = {element.get(HREF) for element in text_instances} - remaining
+            remove.update(
+                p for p in paths if p.get("id") and "#" + p.get("id") in font_paths
+            )
+            for parent in root.iter():
+                for child in list(parent):
+                    if child in remove:
+                        parent.remove(child)
         color_artwork(root, artwork, SVG)
     ET.register_namespace("", SVG[1:-1])
     ET.register_namespace("xlink", HREF[1:].split("}")[0])

@@ -52,10 +52,12 @@ SVGは文字をパスに変換し、埋め込み画像や外部参照を含む�
 見やすい配色で描画する場合は、参照元と向きが同じ私有JSONを `--artwork` に渡します。`reference: [width, height]` は参照画像の寸法です。座標は左上を原点にします。
 
 - `areas: [{role, points}]` は通路・施設・立ち入り不可の面です。roleは `walkway`、`facility`、`restricted`、`access-area`、`service-area`、`rest-area`。pointsは多角形の頂点です。
-- `places: [{icon, at, label?, side?}]` は地図に表示する目印です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`。atは中心座標、sideは文字の位置（`right`、`left`、`below`）です。
-- `booth_blocks` は旧ブースの描画を覆う矩形、`booths: [{number, bounds}]` は同じ位置に描くカードです。`label_covers: [{bounds, role}]` は旧ラベルを覆う矩形です。矩形の順序は[x, y, 幅, 高さ]で、roleには面と同じ指定、または図面の地色を使う `land` を指定できます。
+- `outlined_text: {source_sha256, path_indices}` を指定すると、文字として抽出できるグリフと、レビュー済みの文字アウトラインをSVGから取り除きます。ハッシュは回転後のPDFページから生成された元のSVG全体を対象にし、添字は文書の順序に並ぶ `path` 要素の0始まりの位置です。
+- `booth_blocks` は元のブース描画を覆う矩形です。`label_covers: [{bounds, role}]` は元のラベルの背景を整える矩形です。矩形は [x, y, 幅, 高さ] の順で、roleには面と同じ指定に加え、図面の地色を使う `land` を指定できます。
 
-ブース番号と目印の位置を原本と照合し、ライト・ダークの両方で表示を確認します。地図には表示する凡例を `map_legend` 配列で登録します。凡例のキーは `booth`、`reception`、`access`、`rest`、`restricted` です。区画の座標や生成したSVGは非公開で管理します。
+地図の文書メタデータに `map_labels: [{x, y, text?, icon?, align?, emphasis?, target_floor?}]` を登録すると、アプリが文字と目印を重ね、既存の `booths` 座標でブース枠と番号を描画します。x・yは図面左上を原点に正規化した0〜1の座標です。iconは `door`、`stairs`、`toilet`、`desk`、`bag`、`meal`、alignは目印に対する文字の位置（`right`、`left`、`below`）、emphasisは立ち入り禁止などに使う `warning` です。`stairs` の target_floor には移動先の文書IDを指定します。
+
+ブース番号と目印の位置を原本と照合し、ライト・ダークの両方で表示を確認します。凡例は `map_legend` 配列に `booth`、`reception`、`access`、`rest`、`restricted` から登録します。ラベル、区画座標、生成したSVGは非公開で管理します。
 
 ## CORS
 

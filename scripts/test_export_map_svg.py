@@ -1,3 +1,4 @@
+import hashlib
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -53,15 +54,6 @@ class TestStaticSVG(unittest.TestCase):
                     {"bounds": [2, 2, 4, 2], "role": "land"},
                 ],
                 "booth_blocks": [[4, 4, 7, 8]],
-                "booths": [{"number": 34, "bounds": [5, 5, 4, 5]}],
-                "places": [
-                    {
-                        "icon": "desk",
-                        "at": [17, 15],
-                        "label": "試験 <受付>",
-                        "side": "left",
-                    }
-                ],
             },
         )
         root = ET.fromstring(result)
@@ -80,11 +72,38 @@ class TestStaticSVG(unittest.TestCase):
         self.assertEqual(label_cover.attrib["fill"], "var(--map-land)")
         self.assertEqual(label_cover.attrib["x"], "2")
         self.assertEqual(
-            [label.text for label in root.findall(f".//{SVG}text")],
-            ["34", "試験 <受付>"],
+            overlay.findall(f"{SVG}rect")[2].get("fill"), "var(--map-walkway)"
         )
-        self.assertEqual(root.findall(f".//{SVG}text")[1].attrib["text-anchor"], "end")
-        self.assertIn(b"&lt;", result)
+        self.assertIsNone(root.find(f".//{SVG}text"))
+
+    def test_removes_reviewed_label_paths_and_exporter_glyphs(self):
+        source = (
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 40 30">'
+            '<defs><path id="font" d="M0 0H1V1Z"/><path id="symbol" d="M0 0H2V2Z"/></defs>'
+            '<use data-text="A" xlink:href="#font"/><use xlink:href="#symbol"/>'
+            '<path d="M0 0H5V5Z"/><path d="M0 0H40V30Z"/></svg>'
+        )
+        signature = hashlib.sha256(source.encode()).hexdigest()
+        config = {
+            "reference": [40, 30],
+            "areas": [],
+            "outlined_text": {"source_sha256": signature, "path_indices": [2]},
+        }
+        drawing = ET.fromstring(static_svg(source, config))
+        self.assertEqual(
+            [path.get("d") for path in drawing.iter(SVG + "path")],
+            ["M0 0H2V2Z", "M0 0H40V30Z"],
+        )
+        self.assertEqual(
+            [item.get(HREF) for item in drawing.iter(SVG + "use")], ["#symbol"]
+        )
+        for invalid in (
+            {"source_sha256": "other", "path_indices": [2]},
+            {"source_sha256": signature, "path_indices": [-1]},
+            {"source_sha256": signature, "path_indices": [4]},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                static_svg(source, {**config, "outlined_text": invalid})
 
     def test_rejects_unknown_or_misaligned_artwork(self):
         source = (
@@ -100,33 +119,6 @@ class TestStaticSVG(unittest.TestCase):
                 "areas": [{"role": "facility", "points": [[0, 0], [40, 21], [0, 20]]}],
             },
             {"reference": [40, 20], "areas": [], "booth_blocks": [[0, 0, 41, 20]]},
-            {
-                "reference": [40, 20],
-                "areas": [],
-                "booths": [{"number": 0, "bounds": [2, 2, 4, 4]}],
-            },
-            {
-                "reference": [40, 20],
-                "areas": [],
-                "places": [{"icon": "other", "at": [5, 5]}],
-            },
-            {
-                "reference": [80, 40],
-                "areas": [],
-                "places": [{"icon": "stairs", "at": [40, 20], "label": "長" * 25}],
-            },
-            {
-                "reference": [80, 40],
-                "areas": [],
-                "places": [
-                    {
-                        "icon": "stairs",
-                        "at": [40, 20],
-                        "label": "入口",
-                        "side": "backwards",
-                    }
-                ],
-            },
             {
                 "reference": [40, 20],
                 "areas": [],
