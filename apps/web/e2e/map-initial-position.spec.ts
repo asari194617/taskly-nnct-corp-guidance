@@ -106,6 +106,7 @@ test.describe("Floor labels in a short phone viewport", () => {
     isMobile: true,
     hasTouch: true,
     deviceScaleFactor: 3,
+    serviceWorkers: "block",
   });
 
   test("both floor names fit on one line and can switch floors", async ({
