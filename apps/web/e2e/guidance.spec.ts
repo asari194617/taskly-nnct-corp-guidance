@@ -3363,6 +3363,10 @@ for (const width of [320, 390, 1024, 1440]) {
     ];
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      await expect(full.locator(".venue-map-search-panel")).toHaveCSS(
+        "translate",
+        "none",
+      );
       const input = full.getByRole("searchbox", {
         name: "マップの企業名",
         exact: true,
@@ -3638,6 +3642,10 @@ for (const width of [320, 390, 1440]) {
           exact: true,
         });
         await expect(panel).toBeVisible();
+        await expect(panel.locator(".map-company-panel-surface")).toHaveCSS(
+          "translate",
+          "none",
+        );
         const google = panel.getByRole("link", {
           name: "Googleで調べる",
           exact: true,
