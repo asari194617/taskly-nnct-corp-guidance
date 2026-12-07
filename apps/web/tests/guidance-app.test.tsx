@@ -1759,11 +1759,13 @@ describe("guide PDF access", () => {
     await ready();
     const first = screen.getByRole("button", { name: "テストガイド原本" });
     const second = screen.getByRole("button", { name: "検証用の別資料" });
-    fireEvent.click(first);
+    await userEvent.click(first);
+    await waitFor(() => {
+      expect(first).toBeDisabled();
+      expect(second).toBeDisabled();
+    });
     fireEvent.click(first);
     fireEvent.click(second);
-    expect(first).toBeDisabled();
-    expect(second).toBeDisabled();
     expect(
       fetchMock.mock.calls.filter(([url]) =>
         /\/api\/documents\/[^/]+\/url$/.test(new URL(String(url)).pathname),

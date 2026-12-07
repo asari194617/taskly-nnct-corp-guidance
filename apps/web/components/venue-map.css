@@ -1,5 +1,11 @@
 .venue-map {
   --map-edge: 16px;
+  --map-land: #eff1e9;
+  --map-area-booth: #f2ecd7;
+  --map-area-reception: #9a532e;
+  --map-area-access: #4b7186;
+  --map-area-rest: #526e4c;
+  --map-area-restricted: #e8eae3;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -54,6 +60,14 @@
   width: 100%;
   height: auto;
   user-select: none;
+}
+.venue-map[data-themed],
+.venue-map[data-themed] .venue-map-viewport,
+.venue-map[data-themed] .venue-map-canvas {
+  background: var(--map-land);
+}
+.venue-map[data-themed] .venue-map-canvas > img {
+  color-scheme: light;
 }
 .venue-map-booth {
   position: absolute;
@@ -475,6 +489,26 @@
 .venue-map-legend [data-key="saved"] {
   border: 2px solid var(--gray-60);
 }
+.venue-map-legend li > [data-area] {
+  border-radius: 4px;
+  border: 1px solid var(--color-border-medium-emphasis);
+  background: var(--map-swatch);
+}
+.venue-map-legend [data-area="booth"] {
+  --map-swatch: var(--map-area-booth);
+}
+.venue-map-legend [data-area="reception"] {
+  --map-swatch: var(--map-area-reception);
+}
+.venue-map-legend [data-area="access"] {
+  --map-swatch: var(--map-area-access);
+}
+.venue-map-legend [data-area="rest"] {
+  --map-swatch: var(--map-area-rest);
+}
+.venue-map-legend [data-area="restricted"] {
+  --map-swatch: var(--map-area-restricted);
+}
 @media (max-width: 639px) {
   .venue-map[data-mode="fullscreen"] .venue-map-bottom-right {
     max-width: calc(100% - 8rem);
@@ -496,6 +530,14 @@
 /* Transform only the displayed drawing. Downloaded source documents and the
    blue/green/gray booth overlays retain their original colors. */
 @media (prefers-color-scheme: dark) {
+  .venue-map {
+    --map-land: #202823;
+    --map-area-booth: #514c39;
+    --map-area-reception: #9e5c38;
+    --map-area-access: #527b91;
+    --map-area-rest: #5a794e;
+    --map-area-restricted: #2c342f;
+  }
   .venue-map,
   .venue-map-viewport,
   .venue-map-canvas {
@@ -504,8 +546,11 @@
   .venue-map-viewport {
     color: var(--color-text-high-emphasis);
   }
-  .venue-map-canvas > img {
+  .venue-map:not([data-themed]) .venue-map-canvas > img {
     filter: invert(0.92) hue-rotate(180deg);
+  }
+  .venue-map[data-themed] .venue-map-canvas > img {
+    color-scheme: dark;
   }
   .venue-map-booth[data-match="false"]:not([data-selected="true"]) {
     background: color-mix(in srgb, var(--color-background) 80%, transparent);
@@ -514,7 +559,7 @@
   .venue-map-empty {
     color: var(--color-text-medium-emphasis);
   }
-  .venue-map-legend li > span {
+  .venue-map-legend li > [data-key] {
     background: var(--color-background);
   }
 }

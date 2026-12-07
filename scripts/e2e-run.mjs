@@ -211,6 +211,7 @@ try {
       source_page: 5,
       image_width: 100,
       image_height: 100,
+      map_legend: ["rest", "access", "restricted"],
     },
     {
       id: "guide",

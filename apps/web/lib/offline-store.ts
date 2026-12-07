@@ -149,6 +149,7 @@ function guidance(value: unknown): Guidance {
         url: "",
         image_width: optional(document.image_width, number),
         image_height: optional(document.image_height, number),
+        map_legend: optional(document.map_legend, (value) => list(value, text)),
         booths: optional(document.booths, (value) =>
           list(value, (value) => {
             const booth = object(value);

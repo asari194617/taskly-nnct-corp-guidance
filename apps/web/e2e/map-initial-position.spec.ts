@@ -215,6 +215,22 @@ for (const size of [
       await expectCentered(viewport);
       const vectorCanvas = map.locator(".venue-map-canvas[data-vector]");
       await expect(vectorCanvas).toBeVisible();
+      await expect(map).toHaveAttribute("data-themed", "true");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(second).toHaveCSS("color-scheme", "dark");
+      await expect(second).toHaveCSS("filter", "none");
+      const legendToggle = map.getByRole("button", {
+        name: "凡例",
+        exact: true,
+      });
+      await legendToggle.click();
+      const legend = map.getByRole("list", { name: "マップの凡例" });
+      await expect(legend.getByRole("listitem")).toHaveText([
+        "昼食休憩室",
+        "出入口・階段・トイレ",
+        "立ち入り不可",
+      ]);
+      await legendToggle.click();
       const initialVectorWidth = await second.evaluate(
         (image) => image.clientWidth,
       );
@@ -257,6 +273,7 @@ for (const size of [
           .click();
         await expect(second).toBeVisible();
         await expect(vectorCanvas).toBeVisible();
+        await expect(map).toHaveAttribute("data-themed", "true");
         await expectCentered(viewport);
         await page.goto("/map/?session=AM&focus=AM-1");
         await expect(first).toBeVisible();

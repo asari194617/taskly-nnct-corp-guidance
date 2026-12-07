@@ -71,6 +71,13 @@ const normalized = (value: string) =>
   value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
 const supportsHoverPreview = () =>
   window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
+const mapAreaLegend = [
+  { key: "booth", label: "出展ブース" },
+  { key: "reception", label: "受付・荷物受付" },
+  { key: "rest", label: "昼食休憩室" },
+  { key: "access", label: "出入口・階段・トイレ" },
+  { key: "restricted", label: "立ち入り不可" },
+];
 
 export default function VenueMap({
   documents,
@@ -415,6 +422,14 @@ export default function VenueMap({
   }
   const current = images.find((item) => item.id === floor);
   const vector = current?.mime_type === "image/svg+xml";
+  const mapLegend = useMemo(
+    () =>
+      vector
+        ? mapAreaLegend.filter(({ key }) => current?.map_legend?.includes(key))
+        : [],
+    [current, vector],
+  );
+  const themed = mapLegend.length > 0;
   const previewCompany = companies.find((item) => item.id === previewCompanyId);
   const imageWidth = current?.image_width || imageSize?.width || 0;
   const imageHeight = current?.image_height || imageSize?.height || 0;
@@ -960,6 +975,7 @@ export default function VenueMap({
     <section
       ref={mapRoot}
       className="venue-map"
+      data-themed={themed || undefined}
       data-mode={mode}
       data-map-engine={geometry.backend}
       data-detail-open={panelOpen ? "true" : undefined}
@@ -1200,18 +1216,28 @@ export default function VenueMap({
                 </TextButton>
                 {legendOpen && (
                   <ul id={`${componentId}-legend`} aria-label="マップの凡例">
-                    <li>
-                      <span data-key="selected" aria-hidden="true" />
-                      選択中
-                    </li>
-                    <li>
-                      <span data-key="assigned" aria-hidden="true" />
-                      指定企業
-                    </li>
-                    <li>
-                      <span data-key="saved" aria-hidden="true" />
-                      気になる
-                    </li>
+                    {mapLegend.map(({ key, label }) => (
+                      <li key={key}>
+                        <span data-area={key} aria-hidden="true" />
+                        {label}
+                      </li>
+                    ))}
+                    {(!themed || booths.length > 0) && (
+                      <>
+                        <li>
+                          <span data-key="selected" aria-hidden="true" />
+                          選択中
+                        </li>
+                        <li>
+                          <span data-key="assigned" aria-hidden="true" />
+                          指定企業
+                        </li>
+                        <li>
+                          <span data-key="saved" aria-hidden="true" />
+                          気になる
+                        </li>
+                      </>
+                    )}
                   </ul>
                 )}
               </div>
