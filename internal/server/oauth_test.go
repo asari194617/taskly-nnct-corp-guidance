@@ -61,6 +61,36 @@ func TestOAuthRepeatedStartReusesActiveFlowAcrossTabs(t *testing.T) {
 	}
 }
 
+func TestOAuthRestartGeneratesNewStateAndChallenge(t *testing.T) {
+	s, f := testServer(t)
+	oldCookie, first := beginLogin(t, s)
+	restarted := request(s, "GET", "/auth/start?restart=1", oldCookie, "")
+	requireStatus(t, restarted, http.StatusFound)
+	redirect, err := url.Parse(restarted.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := redirect.Query()
+	if !validToken(current.Get("state")) || !validToken(current.Get("code_challenge")) || current.Get("code_challenge_method") != "S256" ||
+		current.Get("state") == first.Get("state") || current.Get("code_challenge") == first.Get("code_challenge") {
+		t.Fatal("explicit restart must generate a new OAuth state and PKCE challenge")
+	}
+	var newCookie *http.Cookie
+	for _, cookie := range restarted.Result().Cookies() {
+		if cookie.Name == s.flowCookieName() {
+			newCookie = cookie
+		}
+	}
+	if newCookie == nil || newCookie.Value != current.Get("state") || len(f.flows) != 2 {
+		t.Fatal("expected the new flow to be stored and bound to the browser")
+	}
+	repeated := request(s, "GET", "/auth/start", newCookie, "")
+	requireStatus(t, repeated, http.StatusFound)
+	if repeated.Header().Get("Location") != restarted.Header().Get("Location") || len(f.flows) != 2 {
+		t.Fatal("subsequent ordinary starts must reuse the new flow")
+	}
+}
+
 func TestOAuthStartLimitsFlowCreationWithoutCookies(t *testing.T) {
 	s, f := testServer(t)
 	s.flowLimit = newFlowLimiter(1, 2)
@@ -68,7 +98,7 @@ func TestOAuthStartLimitsFlowCreationWithoutCookies(t *testing.T) {
 		requireStatus(t, request(s, "GET", "/auth/start", nil, ""), 302)
 	}
 	// Spoofing a forwarding header cannot evade the API's global cap.
-	r := httptest.NewRequest("GET", s.config.APIOrigin+"/auth/start", nil)
+	r := httptest.NewRequest("GET", s.config.APIOrigin+"/auth/start?restart=1", nil)
 	r.Header.Set("X-Forwarded-For", "198.51.100.99")
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)

@@ -19,9 +19,10 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		failure(w, http.StatusTooManyRequests, "login_rate_limited")
 		return
 	}
-	// A still-active flow belongs to the browser. Reuse it across repeated
-	// starts and tabs so one browser cannot accumulate rows by refreshing.
-	if cookie, err := r.Cookie(s.flowCookieName()); err == nil && validToken(cookie.Value) {
+	// Normal refreshes share the browser's active flow. The auth server's
+	// restart link starts a fresh authorization even if that flow is still live.
+	restart := r.URL.Query().Get("restart") == "1"
+	if cookie, err := r.Cookie(s.flowCookieName()); !restart && err == nil && validToken(cookie.Value) {
 		encrypted, err := s.store.Flow(r.Context(), digest(cookie.Value))
 		if err == nil {
 			verifier, err := s.decrypt(encrypted)
