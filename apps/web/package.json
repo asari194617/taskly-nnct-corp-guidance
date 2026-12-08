@@ -41,7 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "convert-source-map": "2.0.0",
-    "fake-indexeddb": "6.2.8",
+    "fake-indexeddb": "6.2.9",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
