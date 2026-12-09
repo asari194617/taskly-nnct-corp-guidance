@@ -49,7 +49,7 @@ NEXT_PUBLIC_API_URL=https://local.api.nnct-corp-guidance-2026.taskly.iy0306.com
 
 ## 起動の準備
 
-必要環境: Go（`go.mod`）、Node.js 26.13.1（CIも同じバージョン）、npm、rustup（`rust-toolchain.toml` の固定 Rust・WASM target）、Docker Compose、Python 3.12。ローカル DB は MySQL 9.7.4 LTS を使用します。配布資料の再抽出には Tesseract OCR も必要です。以下はリポジトリのルートから実行します。
+必要環境: Go（`go.mod`）、Node.js 26.15.0（CIも同じバージョン）、npm、rustup（`rust-toolchain.toml` の固定 Rust・WASM target）、Docker Compose、Python 3.12。ローカル DB は MySQL 9.7.4 LTS を使用します。配布資料の再抽出には Tesseract OCR も必要です。以下はリポジトリのルートから実行します。
 
 `rustup show active-toolchain` で固定 toolchain を準備してください。Web の dev・build・test は Rust 製カメラカーネルを自動ビルドします。初回は Rust と `wasm32-unknown-unknown` target の取得が必要です。生成した WASM は内容ハッシュ付きの公開アセットになり、地図画像や企業情報を含みません。
 
