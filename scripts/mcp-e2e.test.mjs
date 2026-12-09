@@ -18,7 +18,7 @@ test("three-service runner requires loopback, synthetic credentials and both rev
   const cfg = configuration(valid);
   assert.equal(cfg.host, "127.0.0.1");
   assert.equal(cfg.port, 3306);
-  assert.equal(cfg.tasklyGo, "go1.26.10");
+  assert.equal(cfg.tasklyGo, "go1.27.5");
   for (const overrides of [
     { NODE_ENV: "Production" },
     { MCP_E2E_MYSQL_HOST: "db.example.test" },

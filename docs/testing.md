@@ -102,9 +102,9 @@ Auth は非公開リポジトリのため、そのリポジトリだけを読み
 MCP_E2E_AUTH_DIR=/path/to/reviewed-taskly-auth \
 MCP_E2E_TASKLY_DIR=/path/to/reviewed-taskly \
 MCP_E2E_MYSQL_PASSWORD=synthetic-ci-only \
-MCP_E2E_GO=/path/to/go1.27.4/bin/go \
-MCP_E2E_TASKLY_GO=/path/to/go1.26.10/bin/go \
+MCP_E2E_GO=/path/to/go1.27.5/bin/go \
+MCP_E2E_TASKLY_GO=/path/to/go1.27.5/bin/go \
 node scripts/mcp-e2e.mjs
 ```
 
-必要なら `MCP_E2E_MYSQL_PORT` で使い捨て MySQL のポートを指定できます。Node は `.nvmrc` の版、Auth・Guidance・クライアントは Go 1.27.4、Taskly は Go 1.26.10 を使います。`coverage/mcp-e2e/` に18項目の JSON、合成データだけのログ、前後のソースハッシュ、停止確認を保存し、CI の `mcp-http-e2e` artifact として取得できます。OAuth トークンや実データは出力しません。
+必要なら `MCP_E2E_MYSQL_PORT` で使い捨て MySQL のポートを指定できます。Node は `.nvmrc` の版、Auth・Guidance・クライアントは Go 1.27.5、Taskly は Go 1.27.5 を使います。`coverage/mcp-e2e/` に18項目の JSON、合成データだけのログ、前後のソースハッシュ、停止確認を保存し、CI の `mcp-http-e2e` artifact として取得できます。OAuth トークンや実データは出力しません。

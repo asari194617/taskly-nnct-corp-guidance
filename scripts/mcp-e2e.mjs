@@ -54,7 +54,7 @@ export function configuration(env = process.env) {
     auth: resolve(env.MCP_E2E_AUTH_DIR),
     taskly: resolve(env.MCP_E2E_TASKLY_DIR, "apps/server"),
     go: env.MCP_E2E_GO || "go",
-    tasklyGo: env.MCP_E2E_TASKLY_GO || "go1.26.10",
+    tasklyGo: env.MCP_E2E_TASKLY_GO || "go1.27.5",
     artifact: resolve(
       env.MCP_E2E_ARTIFACT_DIR || join(root, "coverage/mcp-e2e"),
     ),

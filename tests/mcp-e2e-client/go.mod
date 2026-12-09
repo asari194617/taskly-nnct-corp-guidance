@@ -1,6 +1,6 @@
 module github.com/asari194617/taskly-nnct-corp-guidance/tests/mcp-e2e-client
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/go-sql-driver/mysql v1.10.1
