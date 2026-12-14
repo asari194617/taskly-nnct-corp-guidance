@@ -1427,6 +1427,8 @@ describe("interactive private venue map", () => {
     render(<VenueMap {...options} />);
     await screen.findByRole("img", { name: "検証1階マップ" });
     const map = screen.getByRole("region", { name: "操作できる会場マップ" });
+    // Synthetic pointer events do not register an active pointer in jsdom.
+    vi.spyOn(map, "setPointerCapture").mockImplementation(() => {});
     const booth = screen.getByRole("button", {
       name: "午前 ブース 1 架空あおば",
     });
@@ -1566,6 +1568,7 @@ describe("interactive private venue map", () => {
     render(<VenueMap {...options} />);
     await screen.findByRole("img", { name: "検証1階マップ" });
     const map = screen.getByRole("region", { name: "操作できる会場マップ" });
+    vi.spyOn(map, "setPointerCapture").mockImplementation(() => {});
     const booth = screen.getByRole("button", {
       name: "午前 ブース 1 架空あおば",
     });
