@@ -81,10 +81,7 @@ export type Guidance = {
 };
 
 export type HomeTaskKind =
-  | "assigned_visit"
-  | "visit_survey"
-  | "overall_survey"
-  | "sheet_submission";
+  "assigned_visit" | "visit_survey" | "overall_survey" | "sheet_submission";
 export type HomeTask = {
   id: string;
   kind: HomeTaskKind;

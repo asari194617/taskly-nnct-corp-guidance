@@ -7,10 +7,7 @@ import {
 } from "../lib/offline-store";
 
 export type OfflinePreparation =
-  | "preparing"
-  | "ready"
-  | "partial"
-  | "unavailable";
+  "preparing" | "ready" | "partial" | "unavailable";
 
 export function useOfflineMapPreparation(authGeneration: RefObject<number>) {
   const [offlinePreparation, setOfflinePreparation] =

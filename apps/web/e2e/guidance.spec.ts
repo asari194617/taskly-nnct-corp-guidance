@@ -2825,7 +2825,6 @@ test("Long company names align left without underlines and schedule markers alig
       await details.click();
       const companyDialog = page.getByRole("dialog", {
         // Match the text visible to the user, excluding hidden descendants.
-        // biome-ignore lint/performance/useDomNodeTextContent: the dialog name must match rendered link text.
         name: await title.innerText(),
         exact: true,
       });
