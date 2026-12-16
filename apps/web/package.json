@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@bcoe/v8-coverage": "^1.0.2",
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@jridgewell/trace-mapping": "0.3.31",
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
