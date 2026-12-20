@@ -63,7 +63,10 @@ API の配備・readiness・未認証アクセスの拒否を確認してから 
 | production-ui  | secrets   | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY     |
 | production-ui  | variable  | R2_BUCKET                                                 |
 | production-api | secret    | PROD_SSH_KEY                                              |
-| production-api | variables | PROD_HOST、PROD_USER、PROD_SSH_PORT、PROD_SSH_KNOWN_HOSTS |
+| production-api | variables | PROD_HOST（既存 known_hosts のホスト識別名）、PROD_USER、PROD_SSH_PORT、PROD_SSH_KNOWN_HOSTS |
+| リポジトリ | variables | MIRAI_TAILNET_HOST、TS_OAUTH_CLIENT_ID、TS_AUDIENCE |
+
+API 配備ジョブは GitHub OIDC で Tailscale に一時参加し、`MIRAI_TAILNET_HOST` へ接続します。信頼条件はこのリポジトリの `main` と `production-api` Environment に限定し、`tag:mirai-deploy` から本番の TCP/22 だけを許可します。既存の known_hosts に含まれる `PROD_HOST` はホスト鍵の照合名に使います。
 
 UI配備用のR2資格情報はUI専用1バケットのObject Read & Writeに限定します。API 配備鍵は新規サービス専用で、サーバー側の authorized_keys は `restrict,command=".../deploy-entrypoint.sh"` を設定します。private key を Actions に登録する際はユーザーの明示的な承認を得てください。
 

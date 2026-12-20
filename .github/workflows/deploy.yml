@@ -131,9 +131,13 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     environment: production-api
+    permissions:
+      contents: read
+      id-token: write
     env:
       RELEASE_SHA: ${{ needs.release.outputs.sha }}
-      PROD_HOST: ${{ vars.PROD_HOST }}
+      PROD_HOST: ${{ vars.MIRAI_TAILNET_HOST }}
+      PROD_HOST_KEY_ALIAS: ${{ vars.PROD_HOST }}
       PROD_USER: ${{ vars.PROD_USER }}
       PROD_SSH_PORT: ${{ vars.PROD_SSH_PORT }}
     steps:
@@ -167,12 +171,18 @@ jobs:
           echo "API image binary: $actual / linux / amd64 / CGO_ENABLED=0" >> "$GITHUB_STEP_SUMMARY"
       - name: Install hybrid-capable OpenSSH
         run: .github/scripts/install-openssh.sh
+      - name: Connect to production tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:mirai-deploy
       - name: Install dedicated deployment key and pinned host identity
         env:
           PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
           PROD_SSH_KNOWN_HOSTS: ${{ vars.PROD_SSH_KNOWN_HOSTS }}
         run: |
-          test -n "$PROD_HOST" && test -n "$PROD_USER" && test -n "$PROD_SSH_PORT"
+          test -n "$PROD_HOST" && test -n "$PROD_HOST_KEY_ALIAS" && test -n "$PROD_USER" && test -n "$PROD_SSH_PORT"
           test -n "$PROD_SSH_KEY" && test -n "$PROD_SSH_KNOWN_HOSTS"
           install -m 700 -d "$RUNNER_TEMP/guidance-ssh"
           printf '%s\n' "$PROD_SSH_KEY" > "$RUNNER_TEMP/guidance-ssh/key"
@@ -183,7 +193,7 @@ jobs:
           docker save "ghcr.io/asari194617/taskly-nnct-corp-guidance:$RELEASE_SHA" | gzip -c | \
             ssh -T -i "$RUNNER_TEMP/guidance-ssh/key" \
               -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-              -o "UserKnownHostsFile=$RUNNER_TEMP/guidance-ssh/known_hosts" \
+              -o "HostKeyAlias=$PROD_HOST_KEY_ALIAS" -o "UserKnownHostsFile=$RUNNER_TEMP/guidance-ssh/known_hosts" \
               -p "$PROD_SSH_PORT" "$PROD_USER@$PROD_HOST" "deploy $RELEASE_SHA"
       - name: Verify readiness and protected data boundary
         run: |
