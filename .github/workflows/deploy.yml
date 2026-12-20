@@ -165,6 +165,8 @@ jobs:
             END { exit !(cgo && os && arch) }
           '
           echo "API image binary: $actual / linux / amd64 / CGO_ENABLED=0" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install hybrid-capable OpenSSH
+        run: .github/scripts/install-openssh.sh
       - name: Install dedicated deployment key and pinned host identity
         env:
           PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
