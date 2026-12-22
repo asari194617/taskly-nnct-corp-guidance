@@ -60,7 +60,7 @@ API の配備・readiness・未認証アクセスの拒否を確認してから 
 
 | 環境           | 種別      | 名前                                                                                         |
 | -------------- | --------- | -------------------------------------------------------------------------------------------- |
-| production-ui  | secrets   | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY、CLOUDFLARE_API_TOKEN                   |
+| production-ui  | secrets   | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY、CLOUDFLARE_API_TOKEN                  |
 | production-ui  | variable  | R2_BUCKET                                                                                    |
 | production-api | secret    | PROD_SSH_KEY                                                                                 |
 | production-api | variables | PROD_HOST（既存 known_hosts のホスト識別名）、PROD_USER、PROD_SSH_PORT、PROD_SSH_KNOWN_HOSTS |
