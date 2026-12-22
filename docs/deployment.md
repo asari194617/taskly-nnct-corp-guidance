@@ -4,8 +4,8 @@
 
 ## 構成
 
-- R2 bucket `taskly-nnct-corp-guidance-2026-ui` は静的 UI 専用。公開開発用 `r2.dev` は使わない。
-- UI の HTTPS は R2 custom domain が管理する証明書を使用。Cloudflare の URL rewrite で `/` は `/index.html`、`/search/`・`/favorites/`・`/schedule/`・`/documents/`・`/map/` はそれぞれの `index.html` を取得し、外部URLとクエリを保持する。対象ページの末尾スラッシュなしURLは308で補完し、旧 `/index.html` はクエリ保持302で `/` へ転送する。旧 `?view=` は画面側で実ページへ正規化する。
+- 静的 UI は Workers Static Assets `taskly-nnct-corp-guidance-2026-ui` から配信する。既存 R2 bucket は旧 immutable asset の保管と初回切り戻しに使う。
+- UI の HTTPS は既存 custom domain の証明書を使用し、同一ホストの Worker route で Static Assets へ切り替える。Cloudflare の URL rewrite で `/` は `/index.html`、`/search/`・`/favorites/`・`/schedule/`・`/documents/`・`/map/` はそれぞれの `index.html` を取得し、外部URLとクエリを保持する。対象ページの末尾スラッシュなしURLは308で補完し、旧 `/index.html` はクエリ保持302で `/` へ転送する。旧 `?view=` は画面側で実ページへ正規化する。
 - API の DNS は `api.nnct-corp-guidance-2026.taskly.iy0306.com`、DNS-only。mirai-sv の Nginx が専用 Let's Encrypt 証明書で HTTPS を終端し、`127.0.0.1:3071` の Go コンテナへ転送する。
 - API は既存 Docker network `infra_default` の MySQL 8.4 を使用する。専用 database `taskly_nnct_corp_guidance`、専用ユーザー `nnct_guidance` はこの DB の読み書きだけを許可する。
 - 開発・CI の MySQL は 9.7.4 LTS。本番の `infra-db-1` は taskly 本体や認証サービスと共有しているため、このリポジトリの Compose や API 配備では更新されない。共有 DB の更新には利用する全サービスの互換性確認、バックアップ、切り戻し手順が必要。
@@ -60,7 +60,7 @@ API の配備・readiness・未認証アクセスの拒否を確認してから 
 
 | 環境           | 種別      | 名前                                                                                         |
 | -------------- | --------- | -------------------------------------------------------------------------------------------- |
-| production-ui  | secrets   | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY                                        |
+| production-ui  | secrets   | R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY、CLOUDFLARE_API_TOKEN                  |
 | production-ui  | variable  | R2_BUCKET                                                                                    |
 | production-api | secret    | PROD_SSH_KEY                                                                                 |
 | production-api | variables | PROD_HOST（既存 known_hosts のホスト識別名）、PROD_USER、PROD_SSH_PORT、PROD_SSH_KNOWN_HOSTS |
@@ -74,9 +74,9 @@ API イメージは GitHub のランナーでビルドし、コミット SHA と
 
 Compose と強制コマンドはサーバーに初回設置したファイルを使用します。これらの運用設定を変更する PR では、レビュー済みのファイルを管理者が明示的に同期してください。この検査を有効にするには `deploy/deploy-entrypoint.sh` をサーバーの `deploy-entrypoint.sh` へ、`deploy/validate-image-archive.py` を同じディレクトリの `validate-image-archive.py` へ、同時に設置します。設置後は強制コマンドが新しいスクリプトを指し、両ファイルが所有者以外から書き換えられないことを確認します。日常配備はイメージだけを送り、設定・鍵・データを上書きしません。
 
-R2 配備は immutable asset → HTML → `offline-worker.js` の順でアップロードし、旧 asset を保持します。HTML の Next.js bootstrap inline script から CSP の SHA-256 を生成し、meta CSP に埋め込みます。CSS の動的スタイルと設定したR2 endpoint originの署名付き地図画像を許可し、スクリプトの `unsafe-inline` は使用しません。PDF は同じタブで開き、iframe・object の埋め込みは許可しません。Cloudflare の応答ヘッダールールは新 UI host にだけ限定します。
+Workers 配備では、CSP を付与した現行の HTML と Service Worker を作り、旧ハッシュ付き asset と合わせて Static Assets の一つのバージョンとして公開します。R2 は immutable asset の保管に使い、配信時は Worker の静的アセットから返します。HTML の Next.js bootstrap inline script から CSP の SHA-256 を生成し、meta CSP に埋め込みます。CSS の動的スタイルと設定したR2 endpoint originの署名付き地図画像を許可し、スクリプトの `unsafe-inline` は使用しません。PDF は同じタブで開き、iframe・object の埋め込みは許可しません。Cloudflare の応答ヘッダールールは新 UI host にだけ限定します。
 
-Cloudflareのrewriteは画面コードのデプロイでは更新されません。UI hostのルートと上記5ページだけを対象に、それぞれの `index.html` へ内部書き換えし、`company`・`focus`・複数の `industry` などのクエリを保持します。末尾スラッシュの補完はその5ページだけに限定します。ルートから `/index.html` への旧302ルールは併存させません。配備後は各ページへの直接訪問・再読み込み・末尾スラッシュなし・`index.html` 別名・旧 `?view=` を確認し、各ページが固有のcanonicalを持つ静的HTMLを返すことも検査します。
+初回は現在の URL rewrite と公開 DNS を維持し、Worker route で配信先を切り替えます。Workers Scripts Edit、対象 zone の Workers Routes Edit と Zone Read を持つ token を `production-ui` に登録します。切り戻しは直前の Worker バージョンへ戻すか、初回は route を解除して既存 R2 に戻します。Cloudflareのrewriteは画面コードのデプロイでは更新されません。UI hostのルートと上記5ページだけを対象に、それぞれの `index.html` へ内部書き換えし、`company`・`focus`・複数の `industry` などのクエリを保持します。末尾スラッシュの補完はその5ページだけに限定します。ルートから `/index.html` への旧302ルールは併存させません。配備後は各ページへの直接訪問・再読み込み・末尾スラッシュなし・`index.html` 別名・旧 `?view=` を確認し、各ページが固有のcanonicalを持つ静的HTMLを返すことも検査します。
 
 ### Service Worker の公開キャッシュ
 
@@ -95,9 +95,9 @@ Cloudflare の Browser Cache TTL は、R2 に保存した `Cache-Control: no-cac
 }
 ```
 
-このルールは Cloudflare 側の初回設定で、通常の R2 アップロードでは作成されません。公式CLIの固定版 `cf@1.0.0-beta.32` でリクエストを `--dry-run` と `--validate-only` で検証し、既存ルールを保存してから適用します。仕様は [Browser Cache TTL](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/) と [Cache Rules API](https://developers.cloudflare.com/cache/how-to/cache-rules/create-api/) を参照してください。
+このルールは Cloudflare 側の初回設定で、通常の Workers デプロイでは作成されません。公式CLIの固定版 `cf@1.0.0-beta.32` でリクエストを `--dry-run` と `--validate-only` で検証し、既存ルールを保存してから適用します。仕様は [Browser Cache TTL](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/) と [Cache Rules API](https://developers.cloudflare.com/cache/how-to/cache-rules/create-api/) を参照してください。
 
-公開URLへのGETで `Content-Type: text/javascript; charset=utf-8` と `Cache-Control: no-cache`、配備したファイルとの内容一致を確認します。同時に現在の `_next/static/` の資産が `public, max-age=31536000, immutable` のままであることを確認します。CDはこのService Workerの公開応答を検査するため、失敗時はR2の保存メタデータとCloudflareの公開応答を比較し、検査を緩めたり原因未確認の再実行をしたりしません。
+公開URLへのGETで `Content-Type: text/javascript; charset=utf-8` と `Cache-Control: no-cache`、配備したファイルとの内容一致を確認します。同時に現在の `_next/static/` の資産が `public, max-age=31536000, immutable` のままであることを確認します。CDはこのService Workerの公開応答を検査するため、失敗時はStatic Assets の `_headers` と Cloudflare の公開応答を比較し、検査を緩めたり原因未確認の再実行をしたりしません。
 
 ## 初回起動・データ更新
 
