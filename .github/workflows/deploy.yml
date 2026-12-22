@@ -91,11 +91,24 @@ jobs:
         run: ./node_modules/.bin/cf deploy "$RUNNER_TEMP/guidance-assets" --mode production
       - name: Verify public HTTPS and security policy
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 \
-            https://nnct-corp-guidance-2026.taskly.iy0306.com/ \
-            --output "$RUNNER_TEMP/guidance-index.html"
+          # Cloudflare can serve the previous version while the deployment propagates.
+          # Require the exact new release bytes, with a bounded retry for each file.
+          wait_for_release_asset() {
+            local url=$1 expected=$2 actual=$3
+            shift 3
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --max-time 15 "$@" "$url" --output "$actual" &&
+                 cmp -s "$expected" "$actual"; then
+                return 0
+              fi
+              if [ "$attempt" -lt 12 ]; then sleep 5; fi
+            done
+            echo "Public asset did not converge to the release: $url" >&2
+            return 1
+          }
+          wait_for_release_asset https://nnct-corp-guidance-2026.taskly.iy0306.com/ \
+            apps/web/out/index.html "$RUNNER_TEMP/guidance-index.html"
           node -e 'const fs=require("node:fs"); const html=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-index.html","utf8"); if(!html.includes("Content-Security-Policy") || !html.includes("sha256-")) throw new Error("Missing static security policy")'
-          cmp apps/web/out/index.html "$RUNNER_TEMP/guidance-index.html"
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             'https://nnct-corp-guidance-2026.taskly.iy0306.com/?view=map&focus=AM-1')
           test "$status" = 200
@@ -103,16 +116,14 @@ jobs:
             'https://nnct-corp-guidance-2026.taskly.iy0306.com/index.html?view=map&focus=AM-1')
           test "$redirect" = 'https://nnct-corp-guidance-2026.taskly.iy0306.com/?view=map&focus=AM-1'
           for guidance_page in search favorites schedule documents map; do
-            curl --fail --silent --show-error --retry 5 --retry-delay 5 \
-              "https://nnct-corp-guidance-2026.taskly.iy0306.com/$guidance_page/" \
-              --output "$RUNNER_TEMP/guidance-$guidance_page.html"
+            wait_for_release_asset "https://nnct-corp-guidance-2026.taskly.iy0306.com/$guidance_page/" \
+              "apps/web/out/$guidance_page/index.html" "$RUNNER_TEMP/guidance-$guidance_page.html"
           done
           node -e 'const fs=require("node:fs"); for(const page of ["search","favorites","schedule","documents","map"]) { const html=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-"+page+".html","utf8"); if(!html.includes("Content-Security-Policy") || !html.includes("sha256-")) throw new Error("Missing static security policy for "+page); const expected="https://nnct-corp-guidance-2026.taskly.iy0306.com/"+page+"/"; if(!(html.match(/<link\b[^>]*>/g)||[]).some(tag=>tag.includes("rel=\"canonical\"") && tag.includes("href=\""+expected+"\""))) throw new Error("Wrong static page for "+page); }'
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 \
+          wait_for_release_asset https://nnct-corp-guidance-2026.taskly.iy0306.com/offline-worker.js \
+            apps/web/out/offline-worker.js "$RUNNER_TEMP/guidance-offline-worker.js" \
             --user-agent 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15' \
-            https://nnct-corp-guidance-2026.taskly.iy0306.com/offline-worker.js \
-            --dump-header "$RUNNER_TEMP/guidance-offline-worker.headers" \
-            --output "$RUNNER_TEMP/guidance-offline-worker.js"
+            --dump-header "$RUNNER_TEMP/guidance-offline-worker.headers"
           node -e 'const fs=require("node:fs"); const actual=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-offline-worker.js"); if(!actual.equals(fs.readFileSync("apps/web/out/offline-worker.js"))) throw new Error("Published offline worker differs from this release"); const headers=fs.readFileSync(process.env.RUNNER_TEMP+"/guidance-offline-worker.headers","utf8"); if(!/^content-type:\s*text\/javascript\b/im.test(headers) || !/^cache-control:.*\bno-cache\b/im.test(headers)) throw new Error("Offline worker must be JavaScript served with no-cache")'
       - name: Verify the public WASM bytes, streaming MIME and restricted CSP
         run: |
