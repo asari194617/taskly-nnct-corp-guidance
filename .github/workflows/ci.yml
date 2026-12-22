@@ -139,6 +139,17 @@ jobs:
           npm run test:coverage
           node ../../.github/scripts/coverage-summary.mjs istanbul coverage/coverage-summary.json ../../web.json 80
       - run: npm run build
+      - name: Validate Workers Static Assets configuration and deployment
+        env:
+          NEXT_PUBLIC_API_URL: https://api.nnct-corp-guidance-2026.taskly.iy0306.com
+          R2_ACCOUNT_ID: "00000000000000000000000000000000"
+        working-directory: .
+        run: |
+          npm --prefix deploy/r2 ci
+          node deploy/r2/prepare-assets.mjs apps/web/out "$RUNNER_TEMP/guidance-assets"
+          cd deploy/r2
+          ./node_modules/.bin/cf deploy "$RUNNER_TEMP/guidance-assets" --mode production --dry-run
+
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

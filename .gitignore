@@ -45,3 +45,5 @@ python-coverage.json
 /apps/web/public/wasm/
 /apps/web/lib/generated/map-wasm-asset.ts
 /rust-map.json
+
+.cloudflare/
