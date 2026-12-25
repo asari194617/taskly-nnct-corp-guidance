@@ -94,7 +94,7 @@ npm --prefix apps/web run dev
 
 ## 手元の配布資料を取り込む
 
-出力先はリポジトリの外側の非公開ディレクトリを指定します。Python の依存関係には PDF 解析・描画用ライブラリと Pillow が含まれます。別途 `tesseract` コマンドを実行できるようにしてください（macOS は `brew install tesseract`、Ubuntu は `sudo apt-get install tesseract-ocr`）。
+出力先はリポジトリの外側の非公開ディレクトリを指定します。Python の依存関係には PDF の解析・描画用ライブラリと PNG の生成・加工に使う OpenCV が含まれます。別途 `tesseract` コマンドを実行できるようにしてください（macOS は `brew install tesseract`、Ubuntu は `sudo apt-get install tesseract-ocr`）。
 
 ```sh
 python3 -m venv /tmp/nnct-guidance-venv
