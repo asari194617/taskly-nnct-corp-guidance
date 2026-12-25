@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -392,29 +393,38 @@ def resolve_booth_numbers(candidates: list[set[int]], expected: set[int]) -> lis
     return [resolved[index] for index in range(len(options))]
 
 
+def save_png(image, path: Path) -> None:
+    import cv2
+
+    if not cv2.imwrite(str(path), image):
+        raise OSError(f"Could not write PNG: {path.name}")
+
+
 def recognize_booth_candidates(image, box: dict) -> set[int]:
     """Read one cell with two independent crop/segmentation settings."""
+    import cv2
+
     result = set()
+    image_height, image_width = image.shape[:2]
+    x, y, width, height = (box[key] for key in ("x", "y", "width", "height"))
     with TemporaryDirectory(prefix="guidance-map-cell-") as directory:
         for margin, padded, scale, segmentation in (
             (0.08, False, 200, 7),
             (0.06, True, 300, 6),
         ):
-            x, y, width, height = (box[key] for key in ("x", "y", "width", "height"))
-            bounds = (
-                round((x + width * margin) * image.width),
-                round((y + height * margin) * image.height),
-                round((x + width * (1 - margin)) * image.width),
-                round((y + height * (1 - margin)) * image.height),
-            )
-            cell = image.crop(bounds).convert("L")
+            left = round((x + width * margin) * image_width)
+            top = round((y + height * margin) * image_height)
+            right = round((x + width * (1 - margin)) * image_width)
+            bottom = round((y + height * (1 - margin)) * image_height)
+            cell = cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_BGR2GRAY)
             if padded:
-                canvas = cell.resize((cell.width + 12, cell.height + 12))
-                canvas.paste(255, (0, 0, canvas.width, canvas.height))
-                canvas.paste(cell, (6, 6))
-                cell = canvas
+                cell = cv2.copyMakeBorder(
+                    cell, 6, 6, 6, 6, cv2.BORDER_CONSTANT, value=255
+                )
             path = Path(directory) / "cell.png"
-            cell.resize((scale, scale)).save(path)
+            save_png(
+                cv2.resize(cell, (scale, scale), interpolation=cv2.INTER_CUBIC), path
+            )
             process = subprocess.run(
                 [
                     "tesseract",
@@ -441,7 +451,6 @@ def extract_map_booths(page, image, expected: set[int]) -> list[dict]:
     if not shutil.which("tesseract"):
         raise ValueError("Tesseract OCR is required to identify numbered map cells")
     boxes = booth_rectangles(page, len(expected))
-    image.load()  # Decode once before sharing the immutable image among workers.
     with ThreadPoolExecutor(max_workers=4) as workers:
         candidates = list(
             workers.map(lambda box: recognize_booth_candidates(image, box), boxes)
@@ -611,17 +620,20 @@ def extract(source: Path, output: Path) -> dict:
         filename = f"{doc_id}.png"
         # The map is laid out sideways on the portrait book page. Render it
         # landscape for the viewer without modifying the source PDF.
-        image = pdf[index].render(scale=3, rotation=90).to_pil()
-        image.save(output / filename)
-        document(doc_id, title, "map", "image/png", filename, index + 1)
-        dataset["documents"][-1].update(
-            image_width=image.width, image_height=image.height
-        )
-        if "配置図" in text:
-            expected = {company["booth"] for company in companies}
-            dataset["documents"][-1]["booths"] = extract_map_booths(
-                reader.pages[index], image, expected
+        with closing(pdf[index].render(scale=3, rotation=90)) as bitmap:
+            # PDFium's default BGR layout matches OpenCV. Its array borrows
+            # the bitmap buffer, so both PNG writing and OCR finish here.
+            image = bitmap.to_numpy()
+            save_png(image, output / filename)
+            document(doc_id, title, "map", "image/png", filename, index + 1)
+            dataset["documents"][-1].update(
+                image_width=bitmap.width, image_height=bitmap.height
             )
+            if "配置図" in text:
+                expected = {company["booth"] for company in companies}
+                dataset["documents"][-1]["booths"] = extract_map_booths(
+                    reader.pages[index], image, expected
+                )
         writer = PdfWriter()
         writer.add_page(reader.pages[index])
         pdf_filename = f"{doc_id}.pdf"

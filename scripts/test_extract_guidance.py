@@ -4,6 +4,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import cv2
+import numpy as np
+
 from extract_guidance import (
     assignment_row,
     booth_rectangles,
@@ -43,30 +46,6 @@ class SyntheticMapPage:
         visitor_operand_before(b"q", [], [1, 0, 0, 1, 0, 0], None)
         for rectangle in self.rectangles:
             visitor_operand_before(b"re", rectangle, [1, 0, 0, 1, 0, 0], None)
-
-
-class SyntheticImage:
-    def __init__(self, width=100, height=200):
-        self.width, self.height = width, height
-        self.loaded = False
-
-    def load(self):
-        self.loaded = True
-
-    def crop(self, box):
-        return SyntheticImage(box[2] - box[0], box[3] - box[1])
-
-    def convert(self, mode):
-        return self
-
-    def resize(self, size):
-        return SyntheticImage(*size)
-
-    def paste(self, image, position):
-        pass
-
-    def save(self, path):
-        path.write_bytes(b"synthetic OCR image")
 
 
 class ExtractionTests(unittest.TestCase):
@@ -304,8 +283,7 @@ class ExtractionTests(unittest.TestCase):
             validate(dataset)
 
     def test_end_to_end_extraction_with_synthetic_pdf_adapter(self):
-        # Inject a tiny PDF adapter so this test runs without PDF libraries and
-        # verifies our parsing/output contract using entirely synthetic data.
+        # Use synthetic PDF pages and exercise the real PNG writer.
         texts = [
             "令和 12 年度\n架空ガイダンス\n学 科\n開催日:令和 12 年 1 月 2 日\n開催場所:架空会場 主催:架空学校",
             "【開催趣旨】\n架空の説明。\n【次】\n参加企業:2社\n架空会社A AM 1 情報処理\n架空会社B PM 1 機械",
@@ -329,20 +307,17 @@ class ExtractionTests(unittest.TestCase):
             def write(self, stream):
                 stream.write(b"%PDF- synthetic")
 
-        class Image:
-            width, height = 600, 400
-
-            def save(self, path):
-                path.write_bytes(b"synthetic PNG")
-
         fake_reader = SimpleNamespace(
             pages=[
                 SimpleNamespace(extract_text=lambda text=text: text) for text in texts
             ]
         )
+        pixels = np.full((400, 600, 3), (7, 18, 203), dtype=np.uint8)
         fake_pdf = [
             SimpleNamespace(
-                render=lambda **kwargs: SimpleNamespace(to_pil=lambda: Image())
+                render=lambda **kwargs: SimpleNamespace(
+                    width=600, height=400, to_numpy=lambda: pixels, close=lambda: None
+                )
             )
             for _ in texts
         ]
@@ -387,6 +362,10 @@ class ExtractionTests(unittest.TestCase):
             self.assertEqual(result["documents"][0]["image_height"], 400)
             self.assertEqual(result["documents"][2]["image_width"], 600)
             self.assertNotIn("image_width", result["documents"][1])
+            for filename in ("arena-map.png", "lunch-map.png"):
+                np.testing.assert_array_equal(
+                    cv2.imread(str(output / filename)), pixels
+                )
             self.assertEqual((output / "guidance.json").stat().st_mode & 0o777, 0o600)
             self.assertEqual(output.stat().st_mode & 0o777, 0o700)
             self.assertEqual(
@@ -424,23 +403,25 @@ class ExtractionTests(unittest.TestCase):
                 resolve_booth_numbers(candidates, expected)
 
     def test_cell_ocr_uses_two_crops_and_never_accepts_non_numeric_output(self):
-        with patch(
-            "extract_guidance.subprocess.run",
-            side_effect=[
-                SimpleNamespace(stdout="2\n"),
-                SimpleNamespace(stdout="not a number"),
-            ],
-        ) as run:
+        image = np.zeros((200, 100, 3), dtype=np.uint8)
+        crops = []
+
+        def run_ocr(command, **kwargs):
+            crops.append(cv2.imread(command[1], cv2.IMREAD_GRAYSCALE))
+            return SimpleNamespace(stdout="2\n" if len(crops) == 1 else "not a number")
+
+        with patch("extract_guidance.subprocess.run", side_effect=run_ocr) as run:
             candidates = recognize_booth_candidates(
-                SyntheticImage(), {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2}
+                image, {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2}
             )
         self.assertEqual(candidates, {2})
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual([crop.shape for crop in crops], [(200, 200), (300, 300)])
+        self.assertEqual([int(crop[0, 0]) for crop in crops], [0, 255])
         self.assertEqual(run.call_args.kwargs["env"]["OMP_THREAD_LIMIT"], "1")
         self.assertEqual(run.call_args.kwargs["timeout"], 15)
 
     def test_map_extraction_validates_image_bounds_and_missing_ocr(self):
-        image = SyntheticImage()
+        image = np.zeros((200, 100, 3), dtype=np.uint8)
         with patch("extract_guidance.shutil.which", return_value=None):
             with self.assertRaisesRegex(ValueError, "Tesseract"):
                 extract_map_booths(None, image, {1, 2})
@@ -458,7 +439,6 @@ class ExtractionTests(unittest.TestCase):
         ):
             result = extract_map_booths(None, image, {1, 2})
             self.assertEqual([booth["booth"] for booth in result], [1, 2])
-            self.assertTrue(image.loaded)
             boxes[1]["width"] = 1
             with self.assertRaisesRegex(ValueError, "outside"):
                 extract_map_booths(None, image, {1, 2})
