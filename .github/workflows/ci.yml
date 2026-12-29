@@ -148,7 +148,7 @@ jobs:
           npm --prefix deploy/r2 ci
           node deploy/r2/prepare-assets.mjs apps/web/out "$RUNNER_TEMP/guidance-assets"
           cd deploy/r2
-          ./node_modules/.bin/cf deploy "$RUNNER_TEMP/guidance-assets" --mode production --dry-run
+          GUIDANCE_ASSETS_DIR="$RUNNER_TEMP/guidance-assets" ./node_modules/.bin/cf deploy --mode production --dry-run
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

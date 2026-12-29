@@ -49,6 +49,7 @@ func New(c Config, store Store, client *http.Client) (*Server, error) {
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.discovery)
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /auth/start", s.start)
