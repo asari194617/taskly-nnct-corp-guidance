@@ -23,3 +23,28 @@ func (s *Server) discovery(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewEncoder(w).Encode(body)
 }
+
+func (s *Server) registerDiscoveryRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("User-agent: *\nAllow: /\nContent-Signal: search=no, ai-train=no, ai-input=yes\nSitemap: " + s.config.APIOrigin + "/sitemap.xml\n"))
+	})
+	mux.HandleFunc("GET /sitemap.xml", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>` + s.config.APIOrigin + `/</loc></url></urlset>`))
+	})
+	for _, path := range []string{
+		"/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/ard.json",
+		"/.well-known/agent-card.json", "/.well-known/agent-skills/index.json",
+		"/.well-known/agent-skills/nnct-guidance-mcp/SKILL.md",
+	} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, s.config.UIOrigin+path, http.StatusTemporaryRedirect)
+		})
+	}
+	if s.config.MCPEnabled {
+		mux.HandleFunc("GET /mcp/server-card", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, s.config.UIOrigin+"/.well-known/mcp/server-card.json", http.StatusTemporaryRedirect)
+		})
+	}
+}
