@@ -20,10 +20,19 @@ export default function RootLayout({
         <DocumentMetadata site={site} siteTitle={title} />
         <meta name="description" content={description} />
         <meta name="robots" content="noindex, nofollow" />
-        <meta name="agent:endpoint" content="https://nnct-corp-guidance-2026.taskly.iy0306.com/.well-known/search?q={query}" />
+        <meta
+          name="agent:endpoint"
+          content="https://nnct-corp-guidance-2026.taskly.iy0306.com/.well-known/search?q={query}"
+        />
         <meta name="agent:method" content="GET" />
-        <meta name="agent:instructions" content="Search public guidance and MCP connection help." />
-        <meta name="agent:documentation" content="https://nnct-corp-guidance-2026.taskly.iy0306.com/" />
+        <meta
+          name="agent:instructions"
+          content="Search public guidance and MCP connection help."
+        />
+        <meta
+          name="agent:documentation"
+          content="https://nnct-corp-guidance-2026.taskly.iy0306.com/"
+        />
         <script defer src="/agent-help.js"></script>
         <link
           rel="icon"

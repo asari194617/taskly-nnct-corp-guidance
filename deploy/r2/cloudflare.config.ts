@@ -8,7 +8,17 @@ export default defineConfig({
     workersDev: false,
     previewUrls: false,
     // The existing zone rewrite serves the canonical URL from index.html.
-    assets: { htmlHandling: "none", notFoundHandling: "404-page", runWorkerFirst: ["/", "/index.html", "/.well-known/*", "/robots.txt", "/sitemap.xml"] },
+    assets: {
+      htmlHandling: "none",
+      notFoundHandling: "404-page",
+      runWorkerFirst: [
+        "/",
+        "/index.html",
+        "/.well-known/*",
+        "/robots.txt",
+        "/sitemap.xml",
+      ],
+    },
     env: { ASSETS: bindings.assets() },
     triggers: [
       triggers.fetch({
