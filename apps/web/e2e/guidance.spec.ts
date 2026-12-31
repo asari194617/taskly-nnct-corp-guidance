@@ -909,7 +909,7 @@ test("Shared company URLs restore through OAuth and browser back/forward", async
   await expect(page).toHaveTitle("ホーム | 企業ガイダンス | Taskly");
 });
 
-test("Desktop map previews follow the cursor and flip within map edges without moving the map", async ({
+test("Desktop map previews stay attached and hoverable without moving the map", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -937,10 +937,19 @@ test("Desktop map previews follow the cursor and flip within map edges without m
     left: node.scrollLeft,
     top: node.scrollTop,
   }));
+  const initialPreview = requireValue(await preview.boundingBox());
   await page.mouse.move(point.x, point.y);
-  await expect
-    .poll(async () => requireValue(await preview.boundingBox()).y)
-    .toBeCloseTo(point.y + 12, 0);
+  await expect(preview).toBeVisible();
+  expect(await preview.boundingBox()).toEqual(initialPreview);
+  await page.mouse.move(
+    box.x + box.width / 2,
+    initialPreview.y + initialPreview.height / 2,
+    { steps: 20 },
+  );
+  await expect(preview).toBeVisible();
+  expect(await preview.evaluate((node) => node.matches(":hover"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
   expect(page.url()).toBe(url);
   expect(
     await viewport.evaluate((node) => ({
@@ -958,8 +967,8 @@ test("Desktop map previews follow the cursor and flip within map edges without m
   await expect(
     full.getByRole("button", { name: "マップの表示をリセット", exact: true }),
   ).toHaveAccessibleDescription("現在の倍率 175パーセント");
-  // Stay clear of native scrollbar gutters while remaining close enough to
-  // the edge that a 360px tooltip must flip to the other side of the cursor.
+  // Keep the booth clear of scrollbar gutters while testing the preview
+  // against the right and bottom edges of the map.
   const targets = [
     { x: map.x + map.width - 24, y: map.y + map.height * 0.45, edge: "right" },
     { x: map.x + map.width * 0.55, y: map.y + map.height - 24, edge: "bottom" },
@@ -999,48 +1008,24 @@ test("Desktop map previews follow the cursor and flip within map edges without m
     await page.mouse.move(0, 0);
     await page.mouse.move(pointer.x, pointer.y);
     await expect(preview).toBeVisible();
-    await expect
-      .poll(async () => {
-        const rect = requireValue(await preview.boundingBox());
-        let left = pointer.x + 12;
-        let top = pointer.y + 12;
-        if (left + rect.width > map.x + map.width - 8)
-          left = pointer.x - rect.width - 12;
-        if (top + rect.height > map.y + map.height - 8)
-          top = pointer.y - rect.height - 12;
-        left = Math.max(
-          map.x + 8,
-          Math.min(left, map.x + map.width - rect.width - 8),
-        );
-        top = Math.max(
-          map.y + 8,
-          Math.min(top, map.y + map.height - rect.height - 8),
-        );
-        return Math.abs(rect.x - left) <= 1 && Math.abs(rect.y - top) <= 1;
-      })
-      .toBe(true);
     const tooltip = requireValue(await preview.boundingBox());
-    // Confirm the setup really requires an edge flip, rather than testing a
-    // clamped pointer that remained far from the intended viewport edge.
-    if (target.edge === "right")
-      expect(pointer.x + 12 + tooltip.width).toBeGreaterThan(
-        map.x + map.width - 8,
-      );
-    else
-      expect(pointer.y + 12 + tooltip.height).toBeGreaterThan(
-        map.y + map.height - 8,
-      );
+    if (target.edge === "bottom") {
+      expect(tooltip.y + tooltip.height).toBeCloseTo(actual.y, 0);
+    } else {
+      expect(tooltip.y).toBeCloseTo(actual.y + actual.height, 0);
+    }
     expect(tooltip.x).toBeGreaterThanOrEqual(map.x + 7);
-    expect(tooltip.y).toBeGreaterThanOrEqual(map.y + 7);
+    expect(tooltip.y).toBeGreaterThanOrEqual(map.y - 1);
     expect(tooltip.x + tooltip.width).toBeLessThanOrEqual(
       map.x + map.width - 7,
     );
     expect(tooltip.y + tooltip.height).toBeLessThanOrEqual(
-      map.y + map.height - 7,
+      map.y + map.height + 1,
     );
-    expect(
-      await preview.evaluate((node) => getComputedStyle(node).pointerEvents),
-    ).toBe("none");
+    await preview.hover();
+    await expect(preview).toHaveText(/架空いろは機械/);
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
     expect(page.url()).toBe(url);
     expect(
       await viewport.evaluate((node) => ({
@@ -1107,6 +1092,18 @@ test("A map booth uses selected, assigned, and saved backgrounds in that order",
   await expect(assigned).toHaveAttribute("data-assigned", "true");
   await expect(assigned).toHaveAttribute("data-saved", "true");
   await expect(assigned).toHaveAttribute("aria-pressed", "true");
+  const marks = await assigned.evaluate((node) => {
+    const triangle = getComputedStyle(node, "::before");
+    const circle = getComputedStyle(node, "::after");
+    return {
+      triangle: triangle.clipPath,
+      circle: circle.borderRadius,
+      widths: [parseFloat(triangle.width), parseFloat(circle.width)],
+    };
+  });
+  expect(marks.triangle).toContain("polygon");
+  expect(marks.circle).toBe("50%");
+  for (const width of marks.widths) expect(width).toBeGreaterThan(0);
   await expect(saved).toHaveAttribute("data-saved", "true");
   await expect(saved).not.toHaveAttribute("data-assigned", "true");
   const background = (booth: Locator) =>
@@ -1221,7 +1218,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
   );
   await expect(full.locator(".venue-map-search-icon svg")).toBeVisible();
   await expect(
-    full.getByRole("searchbox", { name: "マップの企業名", exact: true }),
+    full.getByRole("searchbox", { name: "名前・ブース番号", exact: true }),
   ).toBeVisible();
   const zoomInBounds = requireValue(
     await full
@@ -1429,7 +1426,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     );
     for (const control of [
       landscapeResults.getByRole("button", {
-        name: "企業詳細 架空あおばソフト",
+        name: "ブース 1 架空あおばソフト",
         exact: true,
       }),
       landscapeResults.getByRole("button", { name: "閉じる", exact: true }),
@@ -1505,7 +1502,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
       }),
   ).toBe(true);
   await results
-    .getByRole("button", { name: "企業詳細 架空いろは機械", exact: true })
+    .getByRole("button", { name: "ブース 2 架空いろは機械", exact: true })
     .click();
   const secondDialog = page.getByRole("region", {
     name: "架空いろは機械",
@@ -1539,7 +1536,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     industry.getByRole("button", { name: "機械", exact: true }),
     false,
   );
-  await page.getByLabel("マップの企業名", { exact: true }).fill("いろは");
+  await page.getByLabel("名前・ブース番号", { exact: true }).fill("いろは");
   await expect(first).toHaveAttribute("data-match", "false");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
@@ -1569,7 +1566,7 @@ test("Fullscreen maps keep blue selection and a non-modal company panel while ma
     .getByRole("button", { name: "企業情報を閉じる", exact: true })
     .click();
   await expect(zoom).toHaveAccessibleDescription("現在の倍率 175パーセント");
-  await page.getByLabel("マップの企業名", { exact: true }).fill("");
+  await page.getByLabel("名前・ブース番号", { exact: true }).fill("");
   await full.getByRole("button", { name: "絞り込み", exact: true }).click();
   await full.getByRole("radio", { name: "午後の部", exact: true }).click();
   await full
@@ -3402,8 +3399,12 @@ test("The schedule's current row and next term advance through a real browser cl
     "検証ターム2",
   );
   await expect(status).toContainText("現在時刻 09:05");
+  await page.getByRole("button", { name: "現在時刻を隠す" }).click();
+  await expect(status.locator("time")).toHaveCount(0);
   await page.clock.runFor(5 * 60_000);
   await expect(current).toContainText("検証ターム2");
+  await expect(status.locator("time")).toHaveCount(0);
+  await page.getByRole("button", { name: "現在時刻を表示" }).click();
   await expect(status).toContainText("現在時刻 09:10");
   await page.clock.fastForward(4 * 60 * 60_000 + 25 * 60_000);
   await expect(current).toHaveCount(0);
@@ -3438,7 +3439,7 @@ for (const width of [320, 390, 1024, 1440]) {
         "none",
       );
       const input = full.getByRole("searchbox", {
-        name: "マップの企業名",
+        name: "名前・ブース番号",
         exact: true,
       });
       await expectCenteredIcon(

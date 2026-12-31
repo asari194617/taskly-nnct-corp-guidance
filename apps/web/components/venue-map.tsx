@@ -171,29 +171,38 @@ export default function VenueMap({
   const mapRoot = useRef<HTMLElement | null>(null);
   const bottomControls = useRef<HTMLDivElement | null>(null);
   const previewTooltip = useRef<HTMLDivElement | null>(null);
-  const previewPoint = useRef<{ x: number; y: number } | null>(null);
-  const previewFrame = useRef<number | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement | null>(null);
   const positionPreview = useCallback(() => {
     const tooltip = previewTooltip.current;
     const root = mapRoot.current;
-    const point = previewPoint.current;
-    if (!tooltip || !root || !point) return;
+    const trigger = previewTrigger.current;
+    if (!tooltip || !root || !trigger) return;
     const bounds = root.getBoundingClientRect();
     const size = tooltip.getBoundingClientRect();
-    tooltip.style.left = `${geometry.tooltipAxis(point.x - bounds.left, bounds.width, size.width)}px`;
-    tooltip.style.top = `${geometry.tooltipAxis(point.y - bounds.top, bounds.height, size.height)}px`;
-  }, [geometry]);
-  const movePreview = useCallback(
-    (x: number, y: number) => {
-      previewPoint.current = { x, y };
-      if (previewFrame.current !== null) return;
-      previewFrame.current = requestAnimationFrame(() => {
-        previewFrame.current = null;
-        positionPreview();
-      });
-    },
-    [positionPreview],
-  );
+    const booth = trigger.getBoundingClientRect();
+    // Share an edge with the booth so the pointer can cross at any speed.
+    const left = booth.left + booth.width / 2 - bounds.left - size.width / 2;
+    const top =
+      booth.bottom + size.height <= bounds.bottom
+        ? booth.bottom
+        : booth.top - size.height;
+    tooltip.style.left = `${Math.max(8, Math.min(left, bounds.width - size.width - 8))}px`;
+    tooltip.style.top = `${Math.max(0, top - bounds.top)}px`;
+  }, []);
+  const leavePreview = useCallback((event: ReactPointerEvent) => {
+    const next = event.relatedTarget;
+    const trigger = previewTrigger.current;
+    if (
+      next instanceof Node &&
+      (previewTooltip.current?.contains(next) || trigger?.contains(next))
+    )
+      return;
+    if (
+      trigger !== document.activeElement ||
+      !trigger?.matches(":focus-visible")
+    )
+      setPreviewCompanyId(null);
+  }, []);
 
   const zoomValue = useRef(zoom);
   const renderedZoom = useRef(zoom);
@@ -437,7 +446,6 @@ export default function VenueMap({
     [current, vector],
   );
   const themed = mapLegend.length > 0;
-  const previewCompany = companies.find((item) => item.id === previewCompanyId);
   const imageWidth = current?.image_width || imageSize?.width || 0;
   const imageHeight = current?.image_height || imageSize?.height || 0;
   const fittedWidth = geometry.fitWidth(
@@ -576,6 +584,10 @@ export default function VenueMap({
     () => new Set(matching.map((company) => company.id)),
     [matching],
   );
+  const previewCompany =
+    !embedded && previewCompanyId
+      ? matching.find((company) => company.id === previewCompanyId)
+      : undefined;
   const keyboardBooths = useMemo(
     () =>
       booths.filter((booth) => {
@@ -620,8 +632,22 @@ export default function VenueMap({
   }, [current?.id, embedded]);
 
   useLayoutEffect(() => {
-    if (previewCompanyId) positionPreview();
-  }, [previewCompanyId, positionPreview]);
+    if (!previewCompany) return;
+    const area = viewport.current;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPreviewCompanyId(null);
+    }
+    positionPreview();
+    area?.addEventListener("scroll", positionPreview);
+    document.addEventListener("keydown", dismiss, true);
+    return () => {
+      area?.removeEventListener("scroll", positionPreview);
+      document.removeEventListener("keydown", dismiss, true);
+    };
+  }, [previewCompany, positionPreview]);
   useEffect(() => {
     const media = window.matchMedia?.("(hover: hover) and (pointer: fine)");
     const changed = () => {
@@ -632,8 +658,6 @@ export default function VenueMap({
     return () => {
       window.removeEventListener("resize", positionPreview);
       media?.removeEventListener?.("change", changed);
-      if (previewFrame.current !== null)
-        cancelAnimationFrame(previewFrame.current);
     };
   }, [positionPreview]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A session switch must dismiss a preview even though the reset only writes state.
@@ -889,29 +913,24 @@ export default function VenueMap({
                 supportsHoverPreview() &&
                 event.currentTarget.matches(":focus-visible")
               ) {
-                const bounds = event.currentTarget.getBoundingClientRect();
-                previewPoint.current = {
-                  x: bounds.right,
-                  y: bounds.bottom,
-                };
+                previewTrigger.current = event.currentTarget;
                 setPreviewCompanyId(company?.id ?? null);
               }
             }}
-            onBlur={() => setPreviewCompanyId(null)}
+            onBlur={(event) => {
+              if (
+                event.currentTarget === previewTrigger.current &&
+                !previewTooltip.current?.matches(":hover")
+              )
+                setPreviewCompanyId(null);
+            }}
             onPointerEnter={(event) => {
               if (event.pointerType === "mouse" && supportsHoverPreview()) {
-                previewPoint.current = {
-                  x: event.clientX,
-                  y: event.clientY,
-                };
+                previewTrigger.current = event.currentTarget;
                 setPreviewCompanyId(company?.id ?? null);
               }
             }}
-            onPointerMove={(event) => {
-              if (event.pointerType === "mouse" && supportsHoverPreview())
-                movePreview(event.clientX, event.clientY);
-            }}
-            onPointerLeave={() => setPreviewCompanyId(null)}
+            onPointerLeave={leavePreview}
             onPointerDown={(event) => {
               if (event.pointerType === "touch") setPreviewCompanyId(null);
             }}
@@ -981,7 +1000,7 @@ export default function VenueMap({
       keyboardBooths,
       matchedIds,
       onSelectCompany,
-      movePreview,
+      leavePreview,
       layered,
     ],
   );
@@ -1005,7 +1024,7 @@ export default function VenueMap({
               inert={panelOpen}
             >
               <label className="sr-only" htmlFor={`${componentId}-search`}>
-                マップの企業名
+                名前・ブース番号
               </label>
               <div className="venue-map-search-row">
                 <div className="venue-map-search-input">
@@ -1014,7 +1033,6 @@ export default function VenueMap({
                   </span>
                   <TextField
                     id={`${componentId}-search`}
-                    aria-label="マップの企業名"
                     type="search"
                     placeholder="名前・ブース番号"
                     value={filters.q}
@@ -1136,7 +1154,6 @@ export default function VenueMap({
                       <li key={company.id}>
                         <span className="company-name-link">
                           <TextButton
-                            aria-label={`企業詳細 ${company.name}`}
                             onClick={() => {
                               onSelectCompany(company);
                               setResultsOpen(false);
@@ -1207,23 +1224,21 @@ export default function VenueMap({
               </fieldset>
             )}
           </div>
-          {!embedded &&
-            previewCompany &&
-            previewCompany.session === session &&
-            matchedIds.has(previewCompany.id) && (
-              <div
-                ref={previewTooltip}
-                className="venue-map-preview venue-map-floating"
-                role="status"
-                aria-label="ポイント中の企業"
-              >
-                <Icon name="location" size={18} />
-                <div>
-                  <strong>{previewCompany.name}</strong>
-                  <span>ブース {previewCompany.booth}</span>
-                </div>
+          {previewCompany && (
+            <div
+              ref={previewTooltip}
+              className="venue-map-preview venue-map-floating"
+              onPointerLeave={leavePreview}
+              role="status"
+              aria-label="ポイント中の企業"
+            >
+              <Icon name="location" size={18} />
+              <div>
+                <strong>{previewCompany.name}</strong>
+                <span>ブース {previewCompany.booth}</span>
               </div>
-            )}
+            </div>
+          )}
           {!embedded && (
             <div className="venue-map-bottom-left">
               <div className="venue-map-legend venue-map-floating">

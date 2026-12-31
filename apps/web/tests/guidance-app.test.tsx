@@ -1432,7 +1432,7 @@ describe("shareable routes and venue navigation", () => {
     ).not.toBeNull();
     expect(document.querySelector(".venue-map-navigation")).toBeNull();
     const search = await screen.findByRole("searchbox", {
-      name: "マップの企業名",
+      name: "名前・ブース番号",
     });
     expect(
       search
@@ -1511,7 +1511,7 @@ describe("shareable routes and venue navigation", () => {
     await userEvent.keyboard("{Enter}");
     const panel = screen.getByRole("region", { name: company.name });
     await userEvent.type(
-      screen.getByRole("searchbox", { name: "マップの企業名" }),
+      screen.getByRole("searchbox", { name: "名前・ブース番号" }),
       dataset.companies[1].name,
     );
     expect(booth).toBeDisabled();

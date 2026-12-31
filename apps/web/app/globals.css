@@ -862,11 +862,15 @@ html:has(.first-visit-tour) {
   border-radius: 50%;
   background: var(--color-border-medium-emphasis);
 }
-.schedule-live-status {
+.schedule-live-status,
+.schedule-live-status > [role="status"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-relative-spacing-lv6);
+}
+.schedule-live-status {
+  justify-content: space-between;
   margin-bottom: var(--spacing-relative-spacing-lv8);
   padding: var(--spacing-relative-spacing-lv6)
     var(--spacing-relative-spacing-lv8);

@@ -6,7 +6,6 @@ import { SegmentedControl } from "@openameba/spindle-ui/SegmentedControl";
 import { guidancePreview } from "../lib/api";
 import type { PreviewCompany } from "../lib/types";
 import CompanyCardView from "./company-card";
-import CompanySearchField from "./company-search-field";
 import { Message } from "./guidance-feedback";
 import type { GuidanceStatus } from "./use-guidance-session";
 import { Icon } from "./icons";
@@ -80,11 +79,15 @@ export default function GuestIntroduction({
           </div>
           <div className="company-search">
             <div className="search-row">
-              <CompanySearchField
-                value=""
-                onChange={onRequireLogin}
+              <Button
+                variant="outlined"
+                layout="fullWidth"
+                icon={<Icon name="search" size={20} />}
+                aria-haspopup="dialog"
                 onClick={onRequireLogin}
-              />
+              >
+                ログインして検索
+              </Button>
               <div className="industry-filter">
                 <Button
                   variant="outlined"

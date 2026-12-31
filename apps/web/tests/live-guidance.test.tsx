@@ -218,6 +218,22 @@ describe("live event-day guidance", () => {
       );
     },
   );
+  it("hides clock updates while keeping the schedule available and resumes at the current time", async () => {
+    window.history.replaceState(null, "", "/schedule/");
+    await ready();
+    const status = screen.getByRole("status", { name: "現在のスケジュール" });
+    fireEvent.click(screen.getByRole("button", { name: "現在時刻を隠す" }));
+    expect(status).not.toHaveTextContent("現在時刻");
+    await refreshAt("2030-05-14T09:07:00+09:00");
+    expect(status).not.toHaveTextContent("09:07");
+    expect(status).toHaveTextContent("次は 09:10");
+    expect(
+      screen.getByRole("region", { name: "ガイダンススケジュール" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "現在時刻を表示" }));
+    expect(status).toHaveTextContent("現在時刻 09:07");
+  });
+
   it("moves the current schedule indicator from a term through a break to the next term", async () => {
     window.history.replaceState(null, "", "/schedule/");
     await ready();

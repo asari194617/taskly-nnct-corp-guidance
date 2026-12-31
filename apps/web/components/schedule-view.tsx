@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { TextButton } from "@openameba/spindle-ui/TextButton";
 import { TextLink } from "@openameba/spindle-ui/TextLink";
 import { formatScheduleTime, type EventTimeState } from "../lib/event-time";
 import { interceptLink } from "../lib/intercept-link";
@@ -20,6 +22,7 @@ export default function ScheduleView({
   onInformation: () => void;
   eventTime: EventTimeState;
 }) {
+  const [showClock, setShowClock] = useState(true);
   const nextSlot = data.schedule.find(
     (slot) => slot.id === eventTime.nextSlotId,
   );
@@ -36,29 +39,32 @@ export default function ScheduleView({
         </TextLink>
       </div>
       {eventTime.isEventDay && (
-        <div
-          className="schedule-live-status"
-          role="status"
-          aria-label="現在のスケジュール"
-        >
-          <span>
-            現在時刻 <time>{eventTime.timeLabel}</time>
-          </span>
-          {eventTime.currentSlotId && (
-            <strong>
-              {
-                data.schedule.find(
-                  (slot) => slot.id === eventTime.currentSlotId,
-                )?.title
-              }
-            </strong>
-          )}
-          {!eventTime.currentSlotId && nextSlot && (
-            <span>次は {formatScheduleTime(nextSlot.start)}</span>
-          )}
-          {eventTime.phase === "ended" && (
-            <span>本日のスケジュールは終了しました</span>
-          )}
+        <div className="schedule-live-status">
+          <div role="status" aria-label="現在のスケジュール">
+            {showClock && (
+              <span>
+                現在時刻 <time>{eventTime.timeLabel}</time>
+              </span>
+            )}
+            {eventTime.currentSlotId && (
+              <strong>
+                {
+                  data.schedule.find(
+                    (slot) => slot.id === eventTime.currentSlotId,
+                  )?.title
+                }
+              </strong>
+            )}
+            {!eventTime.currentSlotId && nextSlot && (
+              <span>次は {formatScheduleTime(nextSlot.start)}</span>
+            )}
+            {eventTime.phase === "ended" && (
+              <span>本日のスケジュールは終了しました</span>
+            )}
+          </div>
+          <TextButton onClick={() => setShowClock((visible) => !visible)}>
+            {showClock ? "現在時刻を隠す" : "現在時刻を表示"}
+          </TextButton>
         </div>
       )}
       <section className="timeline" aria-label="ガイダンススケジュール">

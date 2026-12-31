@@ -4,11 +4,9 @@ import { Icon } from "./icons";
 export default function CompanySearchField({
   value,
   onChange,
-  onClick,
 }: {
   value: string;
   onChange: (value: string) => void;
-  onClick?: () => void;
 }) {
   return (
     <label className="search-field" htmlFor="company-search">
@@ -22,7 +20,6 @@ export default function CompanySearchField({
         placeholder="企業名・業種・ブース番号で検索"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        onClick={onClick}
       />
     </label>
   );

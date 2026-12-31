@@ -176,7 +176,7 @@ describe("guest login gate", () => {
       await guest();
       const trigger =
         control === "search"
-          ? screen.getByRole("searchbox")
+          ? screen.getByRole("button", { name: "ログインして検索" })
           : control === "details"
             ? screen.getByRole("link", { name: "詳細を見る" })
             : control === "favorite"
@@ -209,18 +209,21 @@ describe("guest login gate", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
-  it("also opens the gate when typing in the search field using a keyboard", async () => {
+  it("requires explicit keyboard activation to open the search login dialog", async () => {
     await guest();
-    const search = screen.getByRole("searchbox");
+    const search = screen.getByRole("button", { name: "ログインして検索" });
     search.focus();
-    await userEvent.keyboard("製");
+    await userEvent.keyboard("a");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(search).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     expect(dialog()).toBeVisible();
     fireEvent(dialog(), new Event("cancel", { cancelable: true }));
     expect(search).toHaveFocus();
   });
   it("closes from the footer and the backdrop without repeating the gate", async () => {
     await guest();
-    const search = screen.getByRole("searchbox");
+    const search = screen.getByRole("button", { name: "ログインして検索" });
     await userEvent.click(search);
     await userEvent.click(
       within(dialog()).getByRole("button", { name: "閉じる" }),
