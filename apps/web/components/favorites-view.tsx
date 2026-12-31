@@ -46,14 +46,15 @@ export default function FavoritesView({
     <>
       <div className="view-heading">
         <h1>気になる</h1>
-        <TextButton
-          disabled={offline}
-          onClick={onConfigure}
-          aria-label={
-            rosterNumber === null ? "名簿番号を設定" : "名簿番号を変更"
-          }
-        >
-          {rosterNumber === null ? "名簿番号を設定" : `Ec4 · ${rosterNumber}番`}
+        <TextButton disabled={offline} onClick={onConfigure}>
+          {rosterNumber === null ? (
+            "名簿番号を設定"
+          ) : (
+            <>
+              Ec4 · {rosterNumber}番
+              <span className="sr-only"> 名簿番号を変更</span>
+            </>
+          )}
         </TextButton>
       </div>
       <section className="favorites-panel" aria-labelledby="favorites-title">

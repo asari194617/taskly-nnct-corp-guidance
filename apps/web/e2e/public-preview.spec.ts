@@ -168,8 +168,8 @@ test("guest preview fetches no private data and gates menus with a reversible lo
   await expect(preview(page).locator(".company-card")).toHaveCount(3);
   expect(privateRequests).toEqual([]);
   expect((await readOfflineSnapshot(page)).active).toBeNull();
-  const search = preview(page).getByRole("searchbox", {
-    name: "企業名・業種・ブース番号で検索",
+  const search = preview(page).getByRole("button", {
+    name: "ログインして検索",
   });
   await search.click();
   await expect(loginDialog(page)).toBeVisible();
@@ -261,8 +261,8 @@ test("mobile keyboard navigation reaches only the complete visible sample card",
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await expectPublicPreview(page);
-  const search = preview(page).getByRole("searchbox", {
-    name: "企業名・業種・ブース番号で検索",
+  const search = preview(page).getByRole("button", {
+    name: "ログインして検索",
   });
   await search.focus();
   const focusedCompanies: string[] = [];

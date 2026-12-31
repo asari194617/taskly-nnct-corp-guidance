@@ -159,7 +159,7 @@ test.describe("Map controls in a short phone viewport", () => {
     await login(page);
     const map = page.locator('.venue-map[data-mode="fullscreen"]');
     const searchPanel = map.locator(".venue-map-search-panel");
-    const search = map.getByRole("searchbox", { name: "マップの企業名" });
+    const search = map.getByRole("searchbox", { name: "名前・ブース番号" });
     const booth = map.getByRole("button", { name: /午前 ブース 1 / });
     const details = map.getByRole("region", { name: "架空あおばソフト" });
     await expect(search).toBeVisible();

@@ -84,8 +84,10 @@ function visibleBoothRect(
 
 export default function MapBoothTour({
   viewportRef,
+  onVisibleChange,
 }: {
   viewportRef: RefObject<HTMLElement | null>;
+  onVisibleChange: (visible: boolean) => void;
 }) {
   const [target, setTarget] = useState<HTMLButtonElement | null>(null);
   const [position, setPosition] = useState<ReturnType<
@@ -154,6 +156,7 @@ export default function MapBoothTour({
 
   useLayoutEffect(() => {
     if (!target || dismissed) return;
+    onVisibleChange(true);
     const previous = target.getAttribute("aria-describedby");
     target.setAttribute(
       "aria-describedby",
@@ -182,13 +185,14 @@ export default function MapBoothTour({
     window.addEventListener("resize", update);
     viewport?.addEventListener("scroll", update, { passive: true });
     return () => {
+      onVisibleChange(false);
       if (previous === null) target.removeAttribute("aria-describedby");
       else target.setAttribute("aria-describedby", previous);
       observer?.disconnect();
       window.removeEventListener("resize", update);
       viewport?.removeEventListener("scroll", update);
     };
-  }, [target, viewportRef, dismissed]);
+  }, [target, viewportRef, dismissed, onVisibleChange]);
 
   function dismiss() {
     setDismissed(true);

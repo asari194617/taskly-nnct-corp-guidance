@@ -342,12 +342,15 @@ describe("interactive private venue map", () => {
     expect(
       screen.queryByRole("region", { name: "表示しない情報" }),
     ).not.toBeInTheDocument();
+    const booth = screen.getByRole("button", {
+      name: "午前 ブース 1 架空あおば",
+    });
+    expect(booth).toHaveAttribute("aria-pressed", "true");
+    await userEvent.hover(booth);
     expect(
       screen.queryByRole("status", { name: "ポイント中の企業" }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "午前 ブース 1 架空あおば" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(fireEvent.keyDown(booth, { key: "Escape" })).toBe(true);
   });
 
   it.each(["right", "bottom"] as const)(
@@ -871,78 +874,27 @@ describe("interactive private venue map", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("follows the cursor in one animation frame and flips inside the map edges", async () => {
+  it("keeps the same preview over the booth and popup and supports Escape", async () => {
     class PreviewPointerEvent extends MouseEvent {
       pointerType = "mouse";
     }
     vi.stubGlobal("PointerEvent", PreviewPointerEvent);
-    const frames: FrameRequestCallback[] = [];
-    const schedule = vi.fn((callback: FrameRequestCallback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    vi.stubGlobal("requestAnimationFrame", schedule);
-    const cancel = vi.fn();
-    vi.stubGlobal("cancelAnimationFrame", cancel);
-    const rectangle = (
-      left: number,
-      top: number,
-      width: number,
-      height: number,
-    ) => ({
-      x: left,
-      y: top,
-      left,
-      top,
-      right: left + width,
-      bottom: top + height,
-      width,
-      height,
-      toJSON: () => ({}),
-    });
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        if (this.classList.contains("venue-map"))
-          return rectangle(100, 60, 500, 300);
-        if (this.classList.contains("venue-map-preview"))
-          return rectangle(0, 0, 180, 64);
-        return rectangle(0, 0, 0, 0);
-      },
-    );
     const options = props();
-    const view = render(<VenueMap {...options} />);
+    render(<VenueMap {...options} />);
     await screen.findByRole("img", { name: "検証1階マップ" });
-    const first = screen.getByRole("button", {
+    const booth = screen.getByRole("button", {
       name: "午前 ブース 1 架空あおば",
     });
-    const area = screen.getByRole("region", { name: "操作できる会場マップ" });
-    const before = {
-      left: area.scrollLeft,
-      top: area.scrollTop,
-      route: window.location.href,
-    };
-    fireEvent.pointerOver(first, { clientX: 200, clientY: 150 });
+    fireEvent.pointerOver(booth);
     const preview = screen.getByRole("status", { name: "ポイント中の企業" });
-    expect(preview.style.left).toBe("112px");
-    expect(preview.style.top).toBe("102px");
-    fireEvent.pointerMove(first, { clientX: 240, clientY: 160 });
-    fireEvent.pointerMove(first, { clientX: 250, clientY: 180 });
-    expect(schedule).toHaveBeenCalledTimes(1);
-    expect(preview.style.left).toBe("112px");
-    act(() => requireValue(frames.shift())(0));
-    expect(preview.style.left).toBe("162px");
-    expect(preview.style.top).toBe("132px");
-    fireEvent.pointerMove(first, { clientX: 590, clientY: 350 });
-    act(() => requireValue(frames.shift())(0));
-    expect(preview.style.left).toBe("298px");
-    expect(preview.style.top).toBe("214px");
-    expect(area.scrollLeft).toBe(before.left);
-    expect(area.scrollTop).toBe(before.top);
-    expect(window.location.href).toBe(before.route);
+    fireEvent.pointerOut(booth, { relatedTarget: preview });
+    expect(preview).toBeInTheDocument();
+    expect(preview).toHaveTextContent("架空あおば");
+    fireEvent.pointerOut(preview, { relatedTarget: booth });
+    expect(preview).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(preview).not.toBeInTheDocument();
     expect(options.onSelectCompany).not.toHaveBeenCalled();
-    fireEvent.pointerMove(first, { clientX: 580, clientY: 340 });
-    view.unmount();
-    expect(cancel).toHaveBeenCalled();
   });
 
   it("does not create mouse-hover previews for a coarse pointer", async () => {
@@ -1114,14 +1066,14 @@ describe("interactive private venue map", () => {
       screen.getByRole("button", { name: "表示中の一覧（2社）" }),
     ).toBeInTheDocument();
     await userEvent.type(
-      screen.getByRole("searchbox", { name: "マップの企業名" }),
+      screen.getByRole("searchbox", { name: "名前・ブース番号" }),
       "あおば",
     );
     await userEvent.click(
       screen.getByRole("button", { name: "表示中の一覧（1社）" }),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "企業詳細 架空あおば" }),
+      screen.getByRole("button", { name: "ブース 1　架空あおば" }),
     );
     expect(options.onSelectCompany).toHaveBeenCalledWith(
       expect.objectContaining({ id: "AM-1" }),
@@ -1144,12 +1096,12 @@ describe("interactive private venue map", () => {
     await screen.findByRole("img", { name: "検証1階マップ" });
     await userEvent.click(screen.getByRole("button", { name: "絞り込み" }));
     fireEvent.change(
-      screen.getByRole("searchbox", { name: "マップの企業名" }),
+      screen.getByRole("searchbox", { name: "名前・ブース番号" }),
       { target: { value: "いろは" } },
     );
     expect(change).toHaveBeenLastCalledWith({ q: "いろは" });
     expect(
-      screen.getByRole("searchbox", { name: "マップの企業名" }),
+      screen.getByRole("searchbox", { name: "名前・ブース番号" }),
     ).toHaveValue("あおば");
     view.rerender(
       <VenueMap
@@ -1338,7 +1290,7 @@ describe("interactive private venue map", () => {
     expect(first).toHaveFocus();
     expect(
       screen
-        .getByRole("searchbox", { name: "マップの企業名" })
+        .getByRole("searchbox", { name: "名前・ブース番号" })
         .compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

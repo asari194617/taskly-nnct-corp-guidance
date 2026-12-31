@@ -136,7 +136,10 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
           .first(),
       ).toContainText("架空あおばソフト");
       await expect(
-        page.getByRole("button", { name: "名簿番号を変更", exact: true }),
+        page.getByRole("button", {
+          name: "Ec4 · 7番 名簿番号を変更",
+          exact: true,
+        }),
       ).toBeDisabled();
       await page.goto("/schedule/?session=all");
       await expect(
@@ -280,7 +283,10 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
     ).toContainText("架空いろは機械");
     await context.setOffline(false);
     await expect(
-      page.getByRole("button", { name: "名簿番号を変更", exact: true }),
+      page.getByRole("button", {
+        name: "Ec4 · 8番 名簿番号を変更",
+        exact: true,
+      }),
     ).toBeEnabled();
     const loggedOut = page.waitForResponse(
       (response) =>
@@ -397,7 +403,7 @@ test.describe("Native service worker and private IndexedDB snapshots", () => {
       page
         .getByRole("region", { name: "参加企業のプレビュー" })
         .getByRole("searchbox"),
-    ).toHaveValue("");
+    ).toHaveCount(0);
   });
 
   test("a native offline tab drops the previous account's private UI when another tab signs in", async ({
