@@ -119,6 +119,100 @@ async function withinScreen(locator: Locator, page: Page) {
   );
 }
 
+async function expectExposed(control: Locator) {
+  await expect(control).toBeFocused();
+  await expect
+    .poll(() =>
+      control.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return node.contains(
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ),
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+test.describe("Compact map and search controls", () => {
+  test.use({ serviceWorkers: "block", viewport: { width: 320, height: 440 } });
+
+  test("keyboard focus clears map overlays without selecting a booth", async ({
+    page,
+  }) => {
+    await syntheticMap(page);
+    await page.goto("/map/?session=AM");
+    const first = map(page).locator('[data-booth="1"]');
+    const second = map(page).locator('[data-booth="2"]');
+    await expect(first).toBeEnabled();
+    await map(page).locator(".venue-map-viewport").focus();
+    await page.keyboard.press("Tab");
+    await expectExposed(first);
+    await page.keyboard.press("ArrowRight");
+    await expectExposed(second);
+    await expect(second).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL("/map/?session=AM");
+    await expect(
+      map(page).getByRole("button", { name: "マップの表示をリセット" }),
+    ).toHaveAccessibleDescription("現在の倍率 100パーセント");
+  });
+
+  test("search card controls clear the bottom navigation when tabbing", async ({
+    page,
+  }) => {
+    await syntheticMap(page);
+    await page.goto("/search/");
+    await expect(page.locator(".company-card").first()).toBeVisible();
+    for (const height of [440, 568]) {
+      await page.setViewportSize({ width: 320, height });
+      await page.getByRole("searchbox").focus();
+      let reached = 0;
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press("Tab");
+        if (await page.locator(".mobile-navigation :focus").count()) break;
+        const control = page.locator(".company-card :focus");
+        if (await control.count()) {
+          await expectExposed(control);
+          reached++;
+        }
+      }
+      expect(reached).toBeGreaterThan(1);
+    }
+  });
+
+  test("the pan controls move the map by tapping without changing zoom", async ({
+    page,
+  }) => {
+    await syntheticMap(page);
+    await page.goto("/map/?session=AM");
+    await expect(map(page).getByRole("img")).toBeVisible();
+    const button = (name: string) =>
+      map(page).getByRole("button", { name, exact: true });
+    await button("マップを拡大").click();
+    await button("マップの移動操作を表示").click();
+    const start = await camera(page);
+    for (const [name, x, y] of [
+      ["右", 80, 0],
+      ["下", 80, 80],
+      ["左", 0, 80],
+      ["上", 0, 0],
+    ] as const) {
+      await button(`マップの表示範囲を${name}に移動`).click();
+      expect(await camera(page)).toEqual({
+        ...start,
+        left: start.left + x,
+        top: start.top + y,
+      });
+    }
+    await button("拡大縮小の操作に戻る").click();
+    await expect(button("マップの表示をリセット")).toHaveAccessibleDescription(
+      "現在の倍率 125パーセント",
+    );
+  });
+});
+
 test.describe("Map booth guide", () => {
   test.use({ mapBoothTour: true, serviceWorkers: "block" });
 

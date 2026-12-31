@@ -7,6 +7,7 @@ export type IconName =
   | "bookmark"
   | "search"
   | "arrow"
+  | "move"
   | "check"
   | "check-circle"
   | "close"
@@ -49,6 +50,9 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
+  move: (
+    <path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4" />
+  ),
   check: <path d="m5 12 4 4L19 6" />,
   "check-circle": (
     <>

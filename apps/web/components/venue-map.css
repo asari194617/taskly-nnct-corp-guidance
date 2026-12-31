@@ -557,6 +557,10 @@
   .venue-map[data-mode="fullscreen"] .venue-map-zoom {
     display: flex;
   }
+  .venue-map[data-mode="fullscreen"] .venue-map-zoom > button {
+    width: 34px;
+    min-width: 34px;
+  }
   .venue-map[data-mode="fullscreen"] .venue-map-floors > button {
     min-width: 0;
     min-height: 36px;

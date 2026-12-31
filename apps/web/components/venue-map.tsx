@@ -72,6 +72,12 @@ const normalized = (value: string) =>
   value.normalize("NFKC").toLocaleLowerCase("ja").replace(/\s+/g, "");
 const supportsHoverPreview = () =>
   window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
+const panDirections = [
+  { key: "ArrowLeft", label: "左", dx: -80, dy: 0, angle: 180 },
+  { key: "ArrowUp", label: "上", dx: 0, dy: -80, angle: -90 },
+  { key: "ArrowDown", label: "下", dx: 0, dy: 80, angle: 90 },
+  { key: "ArrowRight", label: "右", dx: 80, dy: 0, angle: 0 },
+];
 const floorButtonLabels = new Map([
   ["arena-map", "1F アリーナ"],
   ["lunch-map", "2F 昼食休憩室"],
@@ -83,6 +89,77 @@ const mapAreaLegend = [
   { key: "access", label: "出入口・階段・トイレ" },
   { key: "restricted", label: "立ち入り不可" },
 ];
+
+function mapOverlays(element: HTMLElement) {
+  const root = element.closest(".venue-map");
+  return Array.from(
+    root?.querySelectorAll<HTMLElement>(
+      ".venue-map-floating:not(.venue-map-preview), .map-company-panel",
+    ) ?? [],
+  );
+}
+
+function revealBooth(
+  element: HTMLElement,
+  target: HTMLElement,
+  overlays = mapOverlays(element),
+) {
+  const bounds = element.getBoundingClientRect();
+  const selected = target.getBoundingClientRect();
+  const padding = 16;
+  const revealOffscreen = () => {
+    // A highly zoomed booth may not fit anywhere; preserve its useful edge.
+    if (selected.right <= bounds.left)
+      element.scrollLeft -= bounds.left + padding - selected.left;
+    else if (selected.left >= bounds.right)
+      element.scrollLeft += selected.right - bounds.right + padding;
+    if (selected.bottom <= bounds.top)
+      element.scrollTop -= bounds.top + padding - selected.top;
+    else if (selected.top >= bounds.bottom)
+      element.scrollTop += selected.bottom - bounds.bottom + padding;
+  };
+  const obstacles = overlays
+    .filter((overlay) => !overlay.inert)
+    .map((overlay) => overlay.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0);
+  const intersects = (left: number, top: number, obstacle: DOMRect) =>
+    left + selected.width > obstacle.left &&
+    left < obstacle.right &&
+    top + selected.height > obstacle.top &&
+    top < obstacle.bottom;
+  const minX = bounds.left + padding;
+  const maxX = bounds.right - selected.width - padding;
+  const minY = bounds.top + padding;
+  const maxY = bounds.bottom - selected.height - padding;
+  if (minX > maxX || minY > maxY) {
+    revealOffscreen();
+    return;
+  }
+  const clamp = (value: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, value));
+  const xs = [selected.left, minX, maxX];
+  const ys = [selected.top, minY, maxY];
+  for (const rect of obstacles) {
+    xs.push(rect.left - selected.width - padding, rect.right + padding);
+    ys.push(rect.top - selected.height - padding, rect.bottom + padding);
+  }
+  let best: { left: number; top: number; distance: number } | undefined;
+  for (const x of xs) {
+    const left = clamp(x, minX, maxX);
+    for (const y of ys) {
+      const top = clamp(y, minY, maxY);
+      if (obstacles.some((rect) => intersects(left, top, rect))) continue;
+      const distance = (left - selected.left) ** 2 + (top - selected.top) ** 2;
+      if (!best || distance < best.distance) best = { left, top, distance };
+    }
+  }
+  // Find the nearest free rectangle against every visible overlay together,
+  // rather than moving a booth out of one control and underneath another.
+  if (best) {
+    element.scrollLeft -= best.left - selected.left;
+    element.scrollTop -= best.top - selected.top;
+  } else revealOffscreen();
+}
 
 export default function VenueMap({
   documents,
@@ -131,6 +208,7 @@ export default function VenueMap({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [panControls, setPanControls] = useState(false);
   const [previewCompanyId, setPreviewCompanyId] = useState<string | null>(null);
   const [boothTourVisible, setBoothTourVisible] = useState(false);
   const componentId = useId();
@@ -350,6 +428,12 @@ export default function VenueMap({
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, [floor, changeZoom]);
+  function pan({ dx, dy }: (typeof panDirections)[number]) {
+    const area = viewport.current;
+    if (!area) return;
+    area.scrollLeft += dx;
+    area.scrollTop += dy;
+  }
   function pointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (!pointers.current.size) suppressClick.current = false;
@@ -803,70 +887,8 @@ export default function VenueMap({
       loadedSource.current.url !== url
     )
       return;
-    const root = element.closest(".venue-map");
-    const overlays = Array.from(
-      root?.querySelectorAll<HTMLElement>(
-        ".venue-map-floating:not(.venue-map-preview), .map-company-panel",
-      ) ?? [],
-    );
-    const reveal = () => {
-      const bounds = element.getBoundingClientRect();
-      const selected = target.getBoundingClientRect();
-      const padding = 16;
-      const revealOffscreen = () => {
-        // A highly zoomed booth may not fit anywhere; preserve its useful edge.
-        if (selected.right <= bounds.left)
-          element.scrollLeft -= bounds.left + padding - selected.left;
-        else if (selected.left >= bounds.right)
-          element.scrollLeft += selected.right - bounds.right + padding;
-        if (selected.bottom <= bounds.top)
-          element.scrollTop -= bounds.top + padding - selected.top;
-        else if (selected.top >= bounds.bottom)
-          element.scrollTop += selected.bottom - bounds.bottom + padding;
-      };
-      const obstacles = overlays
-        .filter((overlay) => !overlay.inert)
-        .map((overlay) => overlay.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0);
-      const intersects = (left: number, top: number, obstacle: DOMRect) =>
-        left + selected.width > obstacle.left &&
-        left < obstacle.right &&
-        top + selected.height > obstacle.top &&
-        top < obstacle.bottom;
-      const minX = bounds.left + padding;
-      const maxX = bounds.right - selected.width - padding;
-      const minY = bounds.top + padding;
-      const maxY = bounds.bottom - selected.height - padding;
-      if (minX > maxX || minY > maxY) {
-        revealOffscreen();
-        return;
-      }
-      const clamp = (value: number, min: number, max: number) =>
-        Math.max(min, Math.min(max, value));
-      const xs = [selected.left, minX, maxX];
-      const ys = [selected.top, minY, maxY];
-      for (const rect of obstacles) {
-        xs.push(rect.left - selected.width - padding, rect.right + padding);
-        ys.push(rect.top - selected.height - padding, rect.bottom + padding);
-      }
-      let best: { left: number; top: number; distance: number } | undefined;
-      for (const x of xs) {
-        const left = clamp(x, minX, maxX);
-        for (const y of ys) {
-          const top = clamp(y, minY, maxY);
-          if (obstacles.some((rect) => intersects(left, top, rect))) continue;
-          const distance =
-            (left - selected.left) ** 2 + (top - selected.top) ** 2;
-          if (!best || distance < best.distance) best = { left, top, distance };
-        }
-      }
-      // Find the nearest free rectangle against every visible overlay together,
-      // rather than moving a booth out of one control and underneath another.
-      if (best) {
-        element.scrollLeft -= best.left - selected.left;
-        element.scrollTop -= best.top - selected.top;
-      } else revealOffscreen();
-    };
+    const overlays = mapOverlays(element);
+    const reveal = () => revealBooth(element, target, overlays);
     reveal();
     if (overlays.length && typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(reveal);
@@ -911,10 +933,11 @@ export default function VenueMap({
             tabIndex={booth.booth === tabBooth ? 0 : -1}
             onFocus={(event) => {
               setFocusedBooth(booth.booth);
-              if (
-                supportsHoverPreview() &&
-                event.currentTarget.matches(":focus-visible")
-              ) {
+              if (!event.currentTarget.matches(":focus-visible")) return;
+              if (!boothTourVisible && viewport.current) {
+                revealBooth(viewport.current, event.currentTarget);
+              }
+              if (supportsHoverPreview()) {
                 previewTrigger.current = event.currentTarget;
                 setPreviewCompanyId(company?.id ?? null);
               }
@@ -1000,6 +1023,7 @@ export default function VenueMap({
       session,
       tabBooth,
       keyboardBooths,
+      boothTourVisible,
       matchedIds,
       onSelectCompany,
       leavePreview,
@@ -1086,6 +1110,11 @@ export default function VenueMap({
                 </div>
               )}
             </div>
+          )}
+          {!embedded && booths.length > 0 && (
+            <p className="sr-only" aria-live="polite" aria-atomic="true">
+              会場マップの検索結果は{matching.length}社です。
+            </p>
           )}
           {!embedded && filtersOpen && (
             <section
@@ -1176,35 +1205,67 @@ export default function VenueMap({
             <fieldset
               className="venue-map-zoom venue-map-floating"
               style={{ margin: 0, minWidth: 0 }}
-              aria-label="マップの拡大縮小"
+              aria-label="マップの表示操作"
             >
               <IconButton
                 variant="neutral"
                 size="small"
-                aria-label="マップを拡大"
-                disabled={zoom >= 800}
-                onClick={() => changeZoom(zoom + 25)}
+                aria-label={
+                  panControls
+                    ? "拡大縮小の操作に戻る"
+                    : "マップの移動操作を表示"
+                }
+                onClick={() => setPanControls((value) => !value)}
               >
-                <Icon name="plus" size={18} />
+                <Icon name={panControls ? "close" : "move"} size={18} />
               </IconButton>
-              <IconButton
-                variant="neutral"
-                size="small"
-                aria-label="マップの表示をリセット"
-                aria-description={`現在の倍率 ${zoom}パーセント`}
-                onClick={resetView}
-              >
-                <Icon name="fit" size={18} />
-              </IconButton>
-              <IconButton
-                variant="neutral"
-                size="small"
-                aria-label="マップを縮小"
-                disabled={zoom <= 50}
-                onClick={() => changeZoom(zoom - 25)}
-              >
-                <Icon name="minus" size={18} />
-              </IconButton>
+              {panControls ? (
+                panDirections.map((direction) => (
+                  <IconButton
+                    key={direction.key}
+                    variant="neutral"
+                    size="small"
+                    aria-label={`マップの表示範囲を${direction.label}に移動`}
+                    onClick={() => pan(direction)}
+                  >
+                    <Icon
+                      name="arrow"
+                      size={18}
+                      style={{ transform: `rotate(${direction.angle}deg)` }}
+                    />
+                  </IconButton>
+                ))
+              ) : (
+                <>
+                  <IconButton
+                    variant="neutral"
+                    size="small"
+                    aria-label="マップを拡大"
+                    disabled={zoom >= 800}
+                    onClick={() => changeZoom(zoom + 25)}
+                  >
+                    <Icon name="plus" size={18} />
+                  </IconButton>
+                  <IconButton
+                    variant="neutral"
+                    size="small"
+                    aria-label="マップの表示をリセット"
+                    aria-description={`現在の倍率 ${zoom}パーセント`}
+                    onClick={resetView}
+                  >
+                    <Icon name="fit" size={18} />
+                  </IconButton>
+                  <IconButton
+                    variant="neutral"
+                    size="small"
+                    aria-label="マップを縮小"
+                    disabled={zoom <= 50}
+                    onClick={() => changeZoom(zoom - 25)}
+                  >
+                    <Icon name="minus" size={18} />
+                  </IconButton>
+                </>
+              )}
             </fieldset>
             {!embedded && (
               <fieldset
@@ -1300,16 +1361,12 @@ export default function VenueMap({
             }}
             onKeyDown={(event) => {
               if (event.target !== event.currentTarget) return;
-              const delta: Record<string, [number, number]> = {
-                ArrowLeft: [-80, 0],
-                ArrowRight: [80, 0],
-                ArrowUp: [0, -80],
-                ArrowDown: [0, 80],
-              };
-              if (delta[event.key]) {
+              const direction = panDirections.find(
+                ({ key }) => key === event.key,
+              );
+              if (direction) {
                 event.preventDefault();
-                event.currentTarget.scrollLeft += delta[event.key][0];
-                event.currentTarget.scrollTop += delta[event.key][1];
+                pan(direction);
               } else if (["+", "=", "-", "0"].includes(event.key)) {
                 event.preventDefault();
                 if (event.key === "0") resetView();

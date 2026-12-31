@@ -1953,8 +1953,11 @@ function contrastRatio(foreground: string, background: string) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-async function renderedForegroundContrast(element: Locator) {
-  const colors = await element.evaluate((node) => {
+async function renderedForegroundContrast(
+  element: Locator,
+  part: "text" | "placeholder" | "border" = "text",
+) {
+  const colors = await element.evaluate((node, part) => {
     // Normalize computed CSS colors (including color(srgb ...)) using Canvas's
     // color parser. These are style colors, not sampled screenshot pixels.
     const canvas = document.createElement("canvas");
@@ -1983,7 +1986,14 @@ async function renderedForegroundContrast(element: Locator) {
         (channel, index) => layer[index] * layer[3] + channel * (1 - layer[3]),
       );
     }
-    const foreground = rgba(getComputedStyle(node).color);
+    const style = getComputedStyle(
+      node,
+      part === "placeholder" ? "::placeholder" : null,
+    );
+    const foreground = rgba(
+      part === "border" ? style.borderTopColor : style.color,
+    );
+    foreground[3] *= Number(style.opacity);
     const visibleForeground = background.map(
       (channel, index) =>
         foreground[index] * foreground[3] + channel * (1 - foreground[3]),
@@ -1992,7 +2002,7 @@ async function renderedForegroundContrast(element: Locator) {
       foreground: `rgb(${visibleForeground.join(", ")})`,
       background: `rgb(${background.join(", ")})`,
     };
-  });
+  }, part);
   return contrastRatio(colors.foreground, colors.background);
 }
 
@@ -3442,6 +3452,9 @@ for (const width of [320, 390, 1024, 1440]) {
         name: "名前・ブース番号",
         exact: true,
       });
+      expect(
+        await renderedForegroundContrast(input, "placeholder"),
+      ).toBeGreaterThanOrEqual(4.5);
       await expectCenteredIcon(
         full.locator(".venue-map-search-icon svg"),
         input,
@@ -3478,6 +3491,11 @@ for (const width of [320, 390, 1024, 1440]) {
         name: "気になるのみ",
         exact: true,
       });
+      for (const icon of await filters.locator(".spui-Checkbox-icon").all()) {
+        expect(
+          await renderedForegroundContrast(icon, "border"),
+        ).toBeGreaterThanOrEqual(3);
+      }
       // Spindle's native input is visually hidden beneath its visible outline.
       // Click the associated label, as a pointer user does, without forcing a hidden-input click.
       const savedOnlyLabel = savedOnly.locator("xpath=ancestor::label");
@@ -3628,6 +3646,18 @@ test("Search controls stay balanced and company links change only text across sy
         .getByRole("searchbox")
         .evaluate((node) => parseFloat(getComputedStyle(node).borderTopWidth));
       expect(inputBorder).toBeGreaterThan(0);
+      expect(
+        await renderedForegroundContrast(
+          page.getByRole("searchbox"),
+          "placeholder",
+        ),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        await renderedForegroundContrast(
+          page.locator(".saved-filter .spui-Checkbox-icon"),
+          "border",
+        ),
+      ).toBeGreaterThanOrEqual(3);
       await expectCenteredIcon(
         page.locator(".company-search-icon svg"),
         page.getByRole("searchbox", {

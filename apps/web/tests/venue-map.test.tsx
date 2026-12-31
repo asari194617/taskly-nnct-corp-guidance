@@ -1080,6 +1080,22 @@ describe("interactive private venue map", () => {
     );
   });
 
+  it("announces the map result count, including no matches, without taking focus", async () => {
+    render(<VenueMap {...props()} />);
+    await screen.findByRole("img", { name: "検証1階マップ" });
+    const search = screen.getByRole("searchbox", { name: "名前・ブース番号" });
+    const live = screen.getByText("会場マップの検索結果は2社です。");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveAttribute("aria-atomic", "true");
+    await userEvent.type(search, "あおば");
+    expect(live).toHaveTextContent("会場マップの検索結果は1社です。");
+    await userEvent.type(search, "なし");
+    expect(live).toHaveTextContent("会場マップの検索結果は0社です。");
+    await userEvent.clear(search);
+    expect(live).toHaveTextContent("会場マップの検索結果は2社です。");
+    expect(search).toHaveFocus();
+  });
+
   it("reports controlled filters to the URL owner without overriding its current values", async () => {
     const change = vi.fn(),
       options = props();
@@ -1372,6 +1388,39 @@ describe("interactive private venue map", () => {
       screen.getByRole("button", { name: "マップの表示をリセット" }),
     ).toHaveAccessibleDescription("現在の倍率 100パーセント");
   });
+
+  it.each(["embedded", "fullscreen"] as const)(
+    "pans the %s map in four directions with clicks",
+    async (mode) => {
+      render(<VenueMap {...props()} mode={mode} />);
+      await screen.findByRole("img", { name: "検証1階マップ" });
+      const map = screen.getByRole("region", { name: "操作できる会場マップ" });
+      map.scrollLeft = 100;
+      map.scrollTop = 100;
+      await userEvent.click(
+        screen.getByRole("button", { name: "マップの移動操作を表示" }),
+      );
+      for (const [name, left, top] of [
+        ["右", 180, 100],
+        ["下", 180, 180],
+        ["上", 180, 100],
+        ["左", 100, 100],
+      ] as const) {
+        await userEvent.click(
+          screen.getByRole("button", {
+            name: `マップの表示範囲を${name}に移動`,
+          }),
+        );
+        expect([map.scrollLeft, map.scrollTop]).toEqual([left, top]);
+      }
+      await userEvent.click(
+        screen.getByRole("button", { name: "拡大縮小の操作に戻る" }),
+      );
+      expect(
+        screen.getByRole("button", { name: "マップを拡大" }),
+      ).toBeEnabled();
+    },
+  );
 
   it("pans by pointer and keyboard, suppresses drag clicks, and permits the next intentional tap", async () => {
     vi.stubGlobal("PointerEvent", MouseEvent);
