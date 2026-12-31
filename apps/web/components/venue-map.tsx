@@ -132,6 +132,7 @@ export default function VenueMap({
   const [resultsOpen, setResultsOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [previewCompanyId, setPreviewCompanyId] = useState<string | null>(null);
+  const [boothTourVisible, setBoothTourVisible] = useState(false);
   const componentId = useId();
   const embedded = mode === "embedded";
   const panelOpen = detailPanelOpen && !embedded;
@@ -584,8 +585,9 @@ export default function VenueMap({
     () => new Set(matching.map((company) => company.id)),
     [matching],
   );
+  // The guide moves focus to its booth and owns Escape until it closes.
   const previewCompany =
-    !embedded && previewCompanyId
+    !embedded && !boothTourVisible && previewCompanyId
       ? matching.find((company) => company.id === previewCompanyId)
       : undefined;
   const keyboardBooths = useMemo(
@@ -1409,7 +1411,12 @@ export default function VenueMap({
         url &&
         imageSize &&
         imageSize.width > 0 &&
-        imageSize.height > 0 && <MapBoothTour viewportRef={viewport} />}
+        imageSize.height > 0 && (
+          <MapBoothTour
+            viewportRef={viewport}
+            onVisibleChange={setBoothTourVisible}
+          />
+        )}
       <p id={`${componentId}-keyboard-help`} className="sr-only">
         矢印キーで移動、プラス・マイナスキーで拡大縮小、0キーで全体表示。ブースでは左右キーで移動し、Enterキーで詳細を開けます。ドラッグで移動、2本指で拡大縮小できます。
       </p>

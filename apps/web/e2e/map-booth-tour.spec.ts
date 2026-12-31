@@ -151,8 +151,10 @@ test.describe("Map booth guide", () => {
       fixture().companies.find((company) => company.id === companyId),
     ).name;
     const before = await camera(page);
+    const preview = map(page).getByRole("status", { name: "ポイント中の企業" });
     await page.keyboard.press("Tab");
     await expect(booth(page)).toBeFocused();
+    await expect(preview).toHaveCount(0);
     await page.keyboard.press("Shift+Tab");
     await expect(
       guide(page).getByRole("button", { name: "わかった" }),
@@ -164,6 +166,15 @@ test.describe("Map booth guide", () => {
     const restored = map(page).locator(`[data-booth="${target}"]`);
     await expect(restored).toBeFocused();
     await expect(restored).not.toHaveAttribute("aria-describedby");
+    await expect(preview).toContainText(companyName);
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+    await expect(restored).toBeFocused();
+    await restored.hover();
+    await expect(preview).toContainText(companyName);
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+    await expect(restored).toBeFocused();
     expect(await camera(page)).toEqual(before);
     await expect(page).toHaveURL(path);
     await page.keyboard.press("Enter");
